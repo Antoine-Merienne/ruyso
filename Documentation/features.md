@@ -4,31 +4,39 @@ Everything that is not a node or a panel: menus and shortcuts, the pipeline file
 
 ## Menus and shortcuts
 
-This opens a single window with a three-tab band — **Pipeline**,
-**Table**, **Dashboard** — over a global menu bar. There is no
-toolbar; every action is in a menu:
+Each window is one document: a three-tab band — **Pipeline**,
+**Table**, **Dashboard**, plus **Structural Model** while the canvas
+holds a `structural_model` node — over a global menu bar. The app
+starts on an empty pipeline. There is no toolbar; every action is in a
+menu (`Cmd` on macOS is `Ctrl` elsewhere):
 
-- **Pipeline** menu (always available, on every tab):
-  - **Save Pipeline** (`Cmd+S` on macOS, `Ctrl+S` elsewhere) writes to
-    the open file, asking for a name only the first time; **Save Pipeline
-    As (JSON)…** (`Cmd/Ctrl+Shift+S`) always asks.
-  - **Open Pipeline (JSON)…** / **Save Pipeline** — read/write
+- **File** menu (always available, on every tab):
+  - **New Window** (`Cmd+N`) — an empty pipeline in a window of its own.
+    Each window has its own file, undo history and unsaved-changes
+    prompt.
+  - **Open…** (`Cmd+O`) / **Save** (`Cmd+S`) — read/write
     the exact same JSON format used by the headless CLI below, so a
     pipeline built visually runs from the command line and vice versa.
+    Save writes to the open file, asking for a name only the first time.
     The Dashboard's layout rides along in a separate `dashboard` section
     of the same file, and the canvas's in a `canvas` section — where
     every node sits, and which figure previews are collapsed. The CLI
     ignores both. A file without a `dashboard` section opens with an
     empty dashboard; one without a `canvas` section (hand-written, or
     saved before it existed) is laid out in a row.
-  - **Export as Script (.py)…** — write the pipeline out as a
-    standalone `.py` file (see below).
-  - **Run Pipeline** (shortcut **F5**) — execute the canvas on a
+  - **Open Recent** — the last 10 pipelines opened or saved, newest
+    first; **Clear Menu** forgets them.
+  - **Close Window** (`Cmd+W`).
+  - **Save As…** (`Cmd+Shift+S`) — always asks. Choose **Pipeline JSON**
+    to save the document under a new name, or **Python script** to
+    write it out as a standalone `.py` file (see below); a script is an
+    export, so the window keeps its own file.
+  - **Run Pipeline** (**F5** or `Cmd+R`) — execute the canvas on a
     background thread; results land in the run log and the on-canvas
     figure previews. Steps nothing has changed for are reused from the
     last run rather than recomputed (loaders and exports always run, so
     a file edited on disk is still picked up).
-  - **Force Full Run** (shortcut **Shift+F5**, or **Shift** with the Run
+  - **Force Full Run** (**Shift+F5** or `Cmd+Shift+R`, or **Shift** with the Run
     button) — the same, but computing every step again from scratch.
 - **Edit** menu (always): **Undo** (`Cmd/Ctrl+Z`) and **Redo**
   (`Cmd/Ctrl+Shift+Z`, or `Ctrl+Y`), driven by NodeGraphQt's own

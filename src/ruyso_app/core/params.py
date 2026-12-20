@@ -56,6 +56,7 @@ COLUMN_MAP_KEY = "ruyso_column_map"
 UNIT_INTERVAL_KEY = "ruyso_unit_interval"
 CODE_KEY = "ruyso_code"
 OPTIMIZE_BOUNDS_KEY = "ruyso_optimize_bounds"
+PRIOR_TABLE_KEY = "ruyso_prior_table"
 VISIBLE_WHEN_KEY = "ruyso_visible_when"
 VISIBLE_WHEN_SET_KEY = "ruyso_visible_when_set"
 VISIBLE_WHEN_UNSET_KEY = "ruyso_visible_when_unset"
@@ -307,18 +308,32 @@ def category_map_field(
 
 def column_map_field(
     *,
-    keys: list[str],
+    keys: list[str] | None = None,
+    keys_from: str | None = None,
+    extra_choices: list[str] | None = None,
     default: Any = "{}",
     description: str | None = None,
     **field_kwargs: Any,
 ) -> Any:
     """
     Declare a ``{key: column name}`` mapping stored as a JSON string and
-    edited as a table: one fixed ``keys`` row each, with a dropdown of
-    the input DataFrame's columns on the right (blank = unmapped).
+    edited as a table: one row per key, with a dropdown of the input
+    DataFrame's columns on the right (blank = unmapped).
+
+    The rows are either fixed (``keys``) or read from an attribute of the
+    value on the node's ``model`` input (``keys_from="ruyso_symbols"``),
+    rebuilt whenever that upstream value changes. ``extra_choices`` are
+    offered in every dropdown ahead of the columns.
     """
     extra = _merge(
-        {COLUMN_MAP_KEY: {"keys": list(keys)}}, _pop_visible(field_kwargs)
+        {
+            COLUMN_MAP_KEY: {
+                "keys": list(keys or []),
+                "keys_from": keys_from,
+                "extra_choices": list(extra_choices or []),
+            }
+        },
+        _pop_visible(field_kwargs),
     )
     return Field(default=default, description=description, json_schema_extra=extra, **field_kwargs)
 
@@ -359,6 +374,24 @@ def optimize_bounds_field(
     derives it from the params schema itself, so it never goes stale.
     """
     extra = _merge({OPTIMIZE_BOUNDS_KEY: {}}, _pop_visible(field_kwargs))
+    return Field(default=default, description=description, json_schema_extra=extra, **field_kwargs)
+
+
+def prior_table_field(
+    *,
+    default: Any = "{}",
+    description: str | None = None,
+    **field_kwargs: Any,
+) -> Any:
+    """
+    Declare a ``{param: {"dist", "a", "b", "lower", "upper"}}`` mapping
+    stored as a JSON string and edited as a table (``structural_estimate``'s
+    priors): one row per name in the ``model`` input's
+    ``ruyso_parameters``, each a distribution dropdown, its one or two
+    arguments and optional bounds. A parameter with no entry gets the
+    default prior (see ``structural.model.default_prior``).
+    """
+    extra = _merge({PRIOR_TABLE_KEY: {}}, _pop_visible(field_kwargs))
     return Field(default=default, description=description, json_schema_extra=extra, **field_kwargs)
 
 
@@ -451,6 +484,10 @@ def is_code_field(field_info: FieldInfo) -> bool:
 
 def is_optimize_bounds_field(field_info: FieldInfo) -> bool:
     return _marker(field_info, OPTIMIZE_BOUNDS_KEY) is not None
+
+
+def is_prior_table_field(field_info: FieldInfo) -> bool:
+    return _marker(field_info, PRIOR_TABLE_KEY) is not None
 
 
 def visible_when(field_info: FieldInfo) -> tuple[str, str] | None:

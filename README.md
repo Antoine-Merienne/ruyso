@@ -99,10 +99,9 @@ picks the exact step, such as `csv_loader` or `drop_na`.
 5. **Build a report.** Back on the canvas, right-click the plot node and choose **Add to
    Dashboard**. The **Dashboard** tab now holds the figure; add titles, text and arrows, then use
    **Dashboard ▸ Exporter…** to save a PDF or PNG.
-6. **Save your work.** **Pipeline ▸ Save Pipeline** (Cmd+S on a Mac, Ctrl+S on Windows and Linux)
-   saves the whole pipeline, including
-   the canvas layout and the dashboard. **Pipeline ▸ Export as Script (.py)…** writes it as plain
-   Python you can run or share.
+6. **Save your work.** **File ▸ Save** (Cmd+S on a Mac, Ctrl+S on Windows and Linux) saves the
+   whole pipeline, including the canvas layout and the dashboard; **File ▸ Open Recent** brings it
+   back. **File ▸ Save As…** with **Python script** writes it as plain Python you can run or share.
 
 Ruyso re-runs whatever you change in the background. A coloured dot on each node shows its state,
 and anything that fails is listed in the **Problems** panel under the canvas, with a link to the

@@ -57,6 +57,7 @@ src/ruyso_app/
 ├── core/     # Node/Port/NodeParams contracts + NodeRegistry
 ├── nodes/    # Concrete nodes (file + geo loaders, transforms, models, viz, export)
 ├── engine/   # PipelineGraph, serialization, cache, scheduler, codegen, errors
+├── structural/ # Structural models: equation parser, numpy codegen, samplers (GUI-free)
 └── ui/       # NodeGraphQt canvas, property forms, main window
 ```
 

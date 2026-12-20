@@ -89,13 +89,10 @@ def _input_dataframes(node: BaseNode, outputs: dict[str, dict]) -> list:
     return frames
 
 
-def _model_input_series(node: BaseNode, outputs: dict[str, dict]) -> list[str]:
+def _model_input_attr(node: BaseNode, outputs: dict[str, dict], attr: str) -> list[str]:
     """
-    Series names carried by a ``model`` input port's value, if it exposes
-    them (``ruyso_names`` -- set by the ``var`` node on its fitted result
-    and by ``arima`` / ``auto_arima`` on their forecast bundle). Lets a
-    model-only plot node (``forecast_plot`` / ``irf_plot``) offer
-    tickboxes of the model's variables.
+    Names listed by attribute ``attr`` of the value on ``node``'s ``model``
+    input port(s), de-duplicated in order. Empty when nothing has run.
     """
     core_cls = getattr(type(node), "CORE_NODE_CLASS", None)
     if core_cls is None:
@@ -107,10 +104,31 @@ def _model_input_series(node: BaseNode, outputs: dict[str, dict]) -> list[str]:
         canvas_port = node.inputs().get(port.name)
         for connected in canvas_port.connected_ports() if canvas_port else []:
             value = outputs.get(connected.node().name(), {}).get(connected.name())
-            for name in getattr(value, "ruyso_names", []) or []:
-                if name not in names:
+            for name in getattr(value, attr, []) or []:
+                if str(name) not in names:
                     names.append(str(name))
     return names
+
+
+def _model_input_series(node: BaseNode, outputs: dict[str, dict]) -> list[str]:
+    """
+    Series names carried by a ``model`` input port's value, if it exposes
+    them (``ruyso_names`` -- set by the ``var`` node on its fitted result
+    and by ``arima`` / ``auto_arima`` on their forecast bundle). Lets a
+    model-only plot node (``forecast_plot`` / ``irf_plot``) offer
+    tickboxes of the model's variables.
+    """
+    return _model_input_attr(node, outputs, "ruyso_names")
+
+
+#: Model attributes the Options panel builds tables from: a structural
+#: model's symbols (``structural_map``) and parameters (``structural_estimate``).
+MODEL_NAME_ATTRS = ("ruyso_symbols", "ruyso_parameters")
+
+
+def input_model_names(node: BaseNode, outputs: dict[str, dict]) -> dict[str, list[str]]:
+    """``{attr: [names]}`` for :data:`MODEL_NAME_ATTRS` of ``node``'s model input."""
+    return {attr: _model_input_attr(node, outputs, attr) for attr in MODEL_NAME_ATTRS}
 
 
 def input_dataframe_columns(

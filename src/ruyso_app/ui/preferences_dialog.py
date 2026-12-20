@@ -103,7 +103,6 @@ PAGES: tuple[Page, ...] = (
         "General",
         (
             Field("general.restore_window", "Restore window size and position", "bool"),
-            Field("general.restore_last_pipeline", "Reopen the last pipeline on launch", "bool"),
             Field("general.confirm_on_close", "Ask before discarding unsaved changes", "bool"),
             Field("general.default_folder", "Default folder", "folder",
                   placeholder="wherever the system last used"),

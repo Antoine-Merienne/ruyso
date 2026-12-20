@@ -136,6 +136,13 @@ class TabBar(QWidget):
         """The key of the currently selected tab."""
         return self._current_key
 
+    def set_tab_visible(self, key: str, visible: bool) -> None:
+        """Show or hide a tab's button (the caller moves off a hidden current tab)."""
+        self._buttons[key].setVisible(visible)
+
+    def is_tab_visible(self, key: str) -> bool:
+        return not self._buttons[key].isHidden()
+
     def set_current_key(self, key: str) -> None:
         """
         Select the tab identified by ``key``.

@@ -26,6 +26,8 @@ dependencies = [
     "pyarrow",
     "openpyxl",
     "optuna",
+    # structural models: parses and differentiates the user's equations
+    "sympy",
 ]
 
 [project.gui-scripts]

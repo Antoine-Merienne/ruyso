@@ -33,7 +33,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from NodeGraphQt import BaseNode
-from PySide6.QtCore import QByteArray, Qt
+from PySide6.QtCore import QByteArray, QPoint, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
@@ -60,7 +60,11 @@ from ruyso_app.engine.serialization import (
 from ruyso_app.ui import render_queue, theme
 from ruyso_app.ui.auto_run import AutoRunController
 from ruyso_app.ui.canvas import PipelineCanvas
-from ruyso_app.ui.column_spec import input_column_values, input_dataframe_columns
+from ruyso_app.ui.column_spec import (
+    input_column_values,
+    input_dataframe_columns,
+    input_model_names,
+)
 from ruyso_app.ui.dashboard_menus import fill_arrange_menu, fill_shape_menu
 from ruyso_app.ui.dashboard_page import DashboardPage
 from ruyso_app.ui.error_panel import GRAPH_PROBLEM
@@ -88,6 +92,8 @@ from ruyso_app.ui.node_preview import (
 from ruyso_app.ui.node_status import NodeStatusController
 from ruyso_app.ui.pipeline_page import PipelinePage
 from ruyso_app.ui.run_snapshot import modified_since_run, pipeline_signatures
+from ruyso_app.ui.structural_page import NODE_TYPE as STRUCTURAL_NODE_TYPE
+from ruyso_app.ui.structural_page import StructuralPage
 from ruyso_app.ui.tab_bar import TabBar
 from ruyso_app.ui.table_page import TablePage
 
@@ -106,7 +112,31 @@ TABS: list[tuple[str, str]] = [
     ("pipeline", "Pipeline"),
     ("table", "Table"),
     ("dashboard", "Dashboard"),
+    # Shown only while the canvas holds a structural_model node.
+    ("structural", "Structural Model"),
 ]
+
+
+#: How many files File ▸ Open Recent remembers.
+MAX_RECENT = 10
+
+#: Windows opened with File ▸ New Window. A top-level widget with no
+#: Python reference is garbage-collected out from under the person using
+#: it, so each one is held here until it closes.
+_OPEN_WINDOWS: list["MainWindow"] = []
+
+_SCRIPT_FILTER = "Python script (*.py)"
+_JSON_FILTER = "Pipeline JSON (*.json)"
+
+
+def recent_pipelines() -> list[str]:
+    """File ▸ Open Recent, most recent first, files that still exist only."""
+    return [p for p in settings.get("general.recent_pipelines") or [] if Path(p).is_file()]
+
+
+def _remember_recent(path: str) -> None:
+    others = [p for p in settings.get("general.recent_pipelines") or [] if p != path]
+    settings.set("general.recent_pipelines", [path, *others][:MAX_RECENT])
 
 
 def _summarise(value: object) -> str:
@@ -163,7 +193,11 @@ class MainWindow(QMainWindow):
         self._pipeline_page = PipelinePage(self._canvas)
         self._table_page = TablePage()
         self._dashboard_page = DashboardPage()
+        self._structural_page = StructuralPage(self._graph)
         self._options = self._pipeline_page.options_panel
+        #: True while a document's nodes are being put on the canvas, so a
+        #: loaded structural_model node does not pull the window to its tab.
+        self._loading_document = False
 
         self._preview_overlay = NodePreviewOverlay(self._graph)
         # Clicking a figure preview selects its plot, so the Options
@@ -176,7 +210,10 @@ class MainWindow(QMainWindow):
         self._stack.addWidget(self._pipeline_page)
         self._stack.addWidget(self._table_page)
         self._stack.addWidget(self._dashboard_page)
+        self._stack.addWidget(self._structural_page)
         self._tab_index = {key: i for i, (key, _label) in enumerate(TABS)}
+        self._tab_bar.set_tab_visible("structural", False)
+        self._structural_page.availability_changed.connect(self._on_structural_available)
 
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -215,6 +252,7 @@ class MainWindow(QMainWindow):
         # Per-node status dots: streamed from the auto-run worker.
         self._auto_run.node_status.connect(self._node_status.set_status)
         self._graph.node_created.connect(self._node_status.mark_new)
+        self._graph.node_created.connect(self._on_node_created_for_structural)
         for signal in (
             self._graph.node_created,
             self._graph.nodes_deleted,
@@ -242,7 +280,6 @@ class MainWindow(QMainWindow):
         self._dashboard_page.undo_stack().setClean()
         self._refresh_title()
         self.apply_preferences()
-        self._restore_session()
 
         # Follow the OS light/dark setting live while mode is "system".
         app = QApplication.instance()
@@ -256,30 +293,35 @@ class MainWindow(QMainWindow):
     def _build_menus(self) -> None:
         menu_bar = self.menuBar()
 
-        # -- Pipeline menu (always enabled) -----------------------------
-        pipeline_menu = menu_bar.addMenu("Pipeline")
-        pipeline_menu.addAction("Open Pipeline (JSON)...", self._on_load_pipeline)
+        # -- File menu (always enabled) ---------------------------------
+        # One window is one document. "Ctrl" is Cmd on macOS.
+        file_menu = menu_bar.addMenu("File")
+        file_menu.addAction("New Window", self._on_new_window).setShortcut(QKeySequence.New)
+        file_menu.addAction("Open...", self._on_load_pipeline).setShortcut(QKeySequence.Open)
+        self._recent_menu = file_menu.addMenu("Open Recent")
+        self._recent_menu.aboutToShow.connect(self._fill_recent_menu)
+        self._fill_recent_menu()
+        file_menu.addAction("Close Window", self.close).setShortcut(QKeySequence.Close)
+        file_menu.addSeparator()
         # Save writes to the open file and asks only for a new one; Save
-        # As always asks. Cmd+S on macOS, Ctrl+S elsewhere.
-        save_action = pipeline_menu.addAction("Save Pipeline", self._on_save_pipeline)
+        # As always asks, and can write a Python script instead.
+        save_action = file_menu.addAction("Save", self._on_save_pipeline)
         save_action.setShortcut(QKeySequence.Save)
-        save_as_action = pipeline_menu.addAction(
-            "Save Pipeline As (JSON)...", self._on_save_pipeline_as
-        )
+        save_as_action = file_menu.addAction("Save As...", self._on_save_pipeline_as)
         save_as_action.setShortcut(QKeySequence("Ctrl+Shift+S"))
-        pipeline_menu.addSeparator()
-        pipeline_menu.addAction("Export as Script (.py)...", self._on_export_script)
-        pipeline_menu.addSeparator()
-        self._run_action = pipeline_menu.addAction("Run Pipeline", self._on_run_pipeline)
-        self._run_action.setShortcut(QKeySequence("F5"))
+        file_menu.addSeparator()
+        self._run_action = file_menu.addAction("Run Pipeline", self._on_run_pipeline)
+        self._run_action.setShortcuts([QKeySequence("F5"), QKeySequence("Ctrl+R")])
         # Run reuses results nothing has changed for, so on a pipeline
         # that is already current it finishes in a blink. This is the way
         # back to "compute every step again, whatever you think you know"
         # -- also what Shift + the Run button does.
-        self._force_run_action = pipeline_menu.addAction(
+        self._force_run_action = file_menu.addAction(
             "Force Full Run", self._on_force_run_pipeline
         )
-        self._force_run_action.setShortcut(QKeySequence("Shift+F5"))
+        self._force_run_action.setShortcuts(
+            [QKeySequence("Shift+F5"), QKeySequence("Ctrl+Shift+R")]
+        )
 
         # -- Edit menu (always) ---------------------------------------
         # NodeGraphQt records node creation, deletion, wiring and every
@@ -462,7 +504,7 @@ class MainWindow(QMainWindow):
         self._graph.undo_stack().setClean()
         self._dashboard_page.undo_stack().setClean()
         self._layout_dirty = False
-        settings.set("general.last_pipeline", path)
+        _remember_recent(path)
         self._refresh_title()
 
     def _on_canvas_layout_changed(self) -> None:
@@ -501,14 +543,6 @@ class MainWindow(QMainWindow):
             self._on_save_pipeline()
             return not self.is_modified()  # a cancelled Save cancels the close
         return True
-
-    def _restore_session(self) -> None:
-        """Reopen the last pipeline, if that preference is on."""
-        if not settings.get("general.restore_last_pipeline"):
-            return
-        path = str(settings.get("general.last_pipeline") or "")
-        if path and Path(path).is_file():
-            self._open_pipeline_file(path)
 
     # -- preferences -----------------------------------------------------
 
@@ -701,6 +735,25 @@ class MainWindow(QMainWindow):
         """The key of the currently visible tab (used by tests)."""
         return self._tab_bar.current_key()
 
+    # -- structural model tab ----------------------------------------------
+
+    def _on_structural_available(self, available: bool) -> None:
+        try:
+            self._tab_bar.set_tab_visible("structural", available)
+            if not available and self.current_tab() == "structural":
+                self._tab_bar.set_current_key("pipeline")
+        except RuntimeError:  # window being torn down
+            return
+
+    def _on_node_created_for_structural(self, node: BaseNode) -> None:
+        """A new structural_model node opens its tab -- not one loaded from a file."""
+        if getattr(type(node), "CORE_NODE_TYPE", None) != STRUCTURAL_NODE_TYPE:
+            return
+        if self._loading_document:
+            return
+        self._structural_page.show_node(node)
+        self._tab_bar.set_current_key("structural")
+
     # -- node creation / selection ---------------------------------------
 
     def _on_pick_macro_type(
@@ -754,6 +807,7 @@ class MainWindow(QMainWindow):
                 core_node_types_by_category(),
                 input_dataframe_columns(node, self._last_outputs),
                 input_column_values(node, self._last_outputs),
+                input_model_names(node, self._last_outputs),
             )
             self._options.set_axis_limits(self._axis_limits_for(node))
         else:
@@ -884,6 +938,7 @@ class MainWindow(QMainWindow):
             core_node_types_by_category(),
             input_dataframe_columns(source_node, self._last_outputs),
             input_column_values(source_node, self._last_outputs),
+            input_model_names(source_node, self._last_outputs),
         )
         self._dashboard_page.options_panel.set_axis_limits(
             self._axis_limits_for(source_node)
@@ -934,15 +989,41 @@ class MainWindow(QMainWindow):
         self._node_status.refresh_theme()
         self._preview_overlay.apply_theme()
 
-    # -- Pipeline menu actions -----------------------------------------
+    # -- File menu actions ----------------------------------------------
+
+    def _on_new_window(self) -> "MainWindow":
+        """An empty document in a window of its own, cascaded off this one."""
+        window = MainWindow()
+        window.resize(self.size())
+        window.move(self.pos() + QPoint(30, 30))
+        _OPEN_WINDOWS.append(window)
+        window.show()
+        return window
 
     def _on_load_pipeline(self) -> None:
         if not self.confirm_discard_changes():
             return
         path, _ = QFileDialog.getOpenFileName(
-            self, "Open Pipeline", self._dialog_folder(), "Pipeline JSON (*.json)"
+            self, "Open Pipeline", self._dialog_folder(), _JSON_FILTER
         )
         if path:
+            self._open_pipeline_file(path)
+
+    def _fill_recent_menu(self) -> None:
+        menu = self._recent_menu
+        menu.clear()
+        paths = recent_pipelines()
+        for path in paths:
+            action = menu.addAction(f"{Path(path).name}  —  {Path(path).parent}")
+            action.triggered.connect(lambda _checked=False, p=path: self._on_open_recent(p))
+        if not paths:
+            menu.addAction("No Recent Pipelines").setEnabled(False)
+        menu.addSeparator()
+        clear = menu.addAction("Clear Menu", lambda: settings.set("general.recent_pipelines", []))
+        clear.setEnabled(bool(paths))
+
+    def _on_open_recent(self, path: str) -> None:
+        if self.confirm_discard_changes():
             self._open_pipeline_file(path)
 
     def _missing_toolboxes(self, pipeline: PipelineGraph) -> list:
@@ -1006,7 +1087,11 @@ class MainWindow(QMainWindow):
             if not self._enable_toolboxes_for(pipeline):
                 return
             self._graph.clear_session()
-            canvas_nodes = pipeline_to_canvas(pipeline, self._graph)
+            self._loading_document = True
+            try:
+                canvas_nodes = pipeline_to_canvas(pipeline, self._graph)
+            finally:
+                self._loading_document = False
             # Nodes go back where they were saved. A file without a canvas
             # section (hand-written, or from before it existed) keeps the
             # row pipeline_to_canvas lays out.
@@ -1036,14 +1121,19 @@ class MainWindow(QMainWindow):
             self._on_save_pipeline_as()
 
     def _on_save_pipeline_as(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(
+        """Save under a new name -- as the pipeline (JSON) or as a Python script."""
+        path, chosen = QFileDialog.getSaveFileName(
             self,
-            "Save Pipeline",
+            "Save Pipeline As",
             self._pipeline_path or self._dialog_folder(),
-            "Pipeline JSON (*.json)",
+            f"{_JSON_FILTER};;{_SCRIPT_FILTER}",
         )
-        if path:
-            self._save_to(path)
+        if not path:
+            return
+        if chosen == _SCRIPT_FILTER or path.endswith(".py"):
+            self._export_script(path if path.endswith(".py") else path + ".py")
+        else:
+            self._save_to(path if path.endswith(".json") else path + ".json")
 
     def _save_to(self, path: str) -> None:
         try:
@@ -1065,12 +1155,8 @@ class MainWindow(QMainWindow):
             self._mark_saved(path)
             self.statusBar().showMessage(f"Saved {path}", 5000)
 
-    def _on_export_script(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(
-            self, "Export as Script", self._dialog_folder(), "Python (*.py)"
-        )
-        if not path:
-            return
+    def _export_script(self, path: str) -> None:
+        """A standalone script; the document itself stays where it was saved."""
         try:
             pipeline = self._build_pipeline_or_raise()
             save_script(pipeline, path, source_description="exported from the UI")
@@ -1253,6 +1339,7 @@ class MainWindow(QMainWindow):
             self._options.set_input_columns(
                 input_dataframe_columns(node, self._last_outputs),
                 input_column_values(node, self._last_outputs),
+                input_model_names(node, self._last_outputs),
             )
             self._options.set_axis_limits(self._axis_limits_for(node))
         if self._dashboard_page.is_editing_figure():
@@ -1261,6 +1348,7 @@ class MainWindow(QMainWindow):
                 self._dashboard_page.options_panel.set_input_columns(
                     input_dataframe_columns(dsource, self._last_outputs),
                     input_column_values(dsource, self._last_outputs),
+                    input_model_names(dsource, self._last_outputs),
                 )
                 self._dashboard_page.options_panel.set_axis_limits(
                     self._axis_limits_for(dsource)
@@ -1287,9 +1375,17 @@ class MainWindow(QMainWindow):
                 worker.wait(3000)
         # The figure renderer outlives any one run, so it is stopped here
         # too: a QThread still going while Qt tears down is a segfault,
-        # not a traceback.
-        render_queue.shutdown()
+        # not a traceback. It is shared by every window, so only the last
+        # one stops it -- other windows' cards listen to this queue.
+        others = [
+            w for w in QApplication.topLevelWidgets()
+            if isinstance(w, MainWindow) and w is not self and w.isVisible()
+        ]
+        if not others:
+            render_queue.shutdown()
         super().closeEvent(event)
+        if self in _OPEN_WINDOWS:  # released after Qt has finished closing it
+            QTimer.singleShot(0, lambda: _OPEN_WINDOWS.remove(self) if self in _OPEN_WINDOWS else None)
 
     def restore_window_geometry(self) -> bool:
         """

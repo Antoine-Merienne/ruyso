@@ -111,7 +111,13 @@ class Predict(Node):
         predictions = model.predict(features)
 
         out = df.copy() if p.keep_features else df.iloc[:, :0].copy()
-        out[p.prediction_column] = predictions
+        names = getattr(model, "ruyso_names", None)
+        if getattr(predictions, "ndim", 1) == 2 and names:
+            # A system (structural model): one column per dependent variable.
+            for i, name in enumerate(names):
+                out[f"{p.prediction_column}_{name}"] = predictions[:, i]
+        else:
+            out[p.prediction_column] = predictions
 
         if p.probabilities and hasattr(model, "predict_proba"):
             proba = model.predict_proba(features)

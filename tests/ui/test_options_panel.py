@@ -424,14 +424,15 @@ def test_model_micro_type_dropdown_splits_supervised_from_unsupervised(qapp):
     panel.show_node(node, BY_CAT)
 
     groups = _micro_groups(panel)
-    assert len(groups) == 3  # utilities / supervised fits / unsupervised fits
+    assert len(groups) == 4  # utilities / supervised fits / structural / unsupervised fits
     assert sorted(t for g in groups for t in g) == BY_CAT["model"]
     assert set(groups[0]) == {
         "predict", "model_coeffs", "model_scores", "residuals",
         "optim_diagnostic", "optim_scores",
     }
     assert "linear_regression_fit" in groups[1] and "kmeans_fit" not in groups[1]
-    assert set(groups[2]) == {
+    assert groups[2] == ["structural_model", "structural_map", "structural_estimate"]
+    assert set(groups[3]) == {
         "kmeans_fit", "minibatch_kmeans_fit", "dbscan_fit", "hdbscan_fit",
         "agglomerative_clustering_fit", "spectral_clustering_fit", "gaussian_mixture_fit",
     }

@@ -69,8 +69,11 @@ TOOLBOXES: tuple[Toolbox, ...] = (
         description="Fit models, predict, score.",
     ),
     Toolbox(
-        "statistics", "Statistics & time series", ("statistics",),
-        description="Tests, regressions, ARIMA / VAR.",
+        # Structural models live here rather than in a family of their own:
+        # a new optional family would start switched off for every settings
+        # file that already lists the enabled families.
+        "statistics", "Statistics & time series", ("statistics", "structural"),
+        description="Tests, regressions, ARIMA / VAR, structural models.",
     ),
     Toolbox(
         "geo", "Geo / maps", ("geo_loaders", "geo_transforms", "geo_viz"),

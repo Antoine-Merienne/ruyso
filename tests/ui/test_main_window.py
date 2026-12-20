@@ -24,6 +24,7 @@ from ruyso_app.ui.dashboard_page import DashboardPage
 from ruyso_app.ui.main_window import MainWindow
 from ruyso_app.ui.options_panel import OptionsPanel
 from ruyso_app.ui.pipeline_page import PipelinePage
+from ruyso_app.ui.structural_page import StructuralPage
 from ruyso_app.ui.table_page import TablePage
 
 
@@ -39,10 +40,12 @@ def window(qapp):
     return MainWindow()
 
 
-def test_window_has_three_pages_in_spec_order(window):
+def test_window_has_its_pages_in_spec_order(window):
     pages = [window._stack.widget(i) for i in range(window._stack.count())]
-    assert [type(p) for p in pages] == [PipelinePage, TablePage, DashboardPage]
+    assert [type(p) for p in pages] == [PipelinePage, TablePage, DashboardPage, StructuralPage]
     assert window.current_tab() == "pipeline"
+    # The Structural Model tab only appears with a structural_model node.
+    assert not window._tab_bar.is_tab_visible("structural")
 
 
 def test_switching_tab_updates_the_stacked_page(window):
@@ -142,9 +145,9 @@ def test_duplicate_selected_node_adds_a_copy(window):
     assert len(graph.all_nodes()) == 2
 
 
-def test_pipeline_menu_is_always_enabled_and_run_has_f5(window):
+def test_file_menu_is_always_enabled_and_run_has_f5(window):
     pipeline_menu = next(
-        a.menu() for a in window.menuBar().actions() if a.text() == "Pipeline"
+        a.menu() for a in window.menuBar().actions() if a.text() == "File"
     )
     assert pipeline_menu.isEnabled()
     window._tab_bar.set_current_key("dashboard")
@@ -595,7 +598,7 @@ def test_saving_clears_the_modified_marker(qapp, tmp_path, _restore_settings):
 
     assert not window.is_modified()
     assert window.windowTitle() == "ruyso-app - p.json"
-    assert app_settings.get("general.last_pipeline") == str(tmp_path / "p.json")
+    assert app_settings.get("general.recent_pipelines")[0] == str(tmp_path / "p.json")
     window.close()
 
 
@@ -1247,7 +1250,7 @@ def test_a_duplicated_plot_gets_its_own_preview_card(qapp):
 
 
 def _save_action(window, label):
-    menu = next(a.menu() for a in window.menuBar().actions() if a.text() == "Pipeline")
+    menu = next(a.menu() for a in window.menuBar().actions() if a.text() == "File")
     return next(a for a in menu.actions() if a.text() == label)
 
 
@@ -1255,10 +1258,10 @@ def test_save_has_the_platform_save_shortcut(qapp):
     from PySide6.QtGui import QKeySequence
 
     window = MainWindow()
-    assert _save_action(window, "Save Pipeline").shortcut() == QKeySequence(
+    assert _save_action(window, "Save").shortcut() == QKeySequence(
         QKeySequence.Save
     )
-    assert _save_action(window, "Save Pipeline As (JSON)...").shortcut() == QKeySequence(
+    assert _save_action(window, "Save As...").shortcut() == QKeySequence(
         "Ctrl+Shift+S"
     )
     window.close()
@@ -1280,16 +1283,98 @@ def test_save_writes_to_the_open_file_without_asking_again(qapp, monkeypatch, tm
     )
     window, _load, plot = _saveable_window()
 
-    _save_action(window, "Save Pipeline").trigger()  # never saved: asks
+    _save_action(window, "Save").trigger()  # never saved: asks
     assert asked == [1] and path.exists()
 
     plot.set_property("title", "changed")
     assert window.is_modified()
-    _save_action(window, "Save Pipeline").trigger()  # has a file: just saves
+    _save_action(window, "Save").trigger()  # has a file: just saves
     assert asked == [1]
     assert not window.is_modified()
     assert '"changed"' in path.read_text()
 
-    _save_action(window, "Save Pipeline As (JSON)...").trigger()  # always asks
+    _save_action(window, "Save As...").trigger()  # always asks
     assert asked == [1, 1]
     window.close()
+
+
+# -- File menu: windows, recent files, Save As a script --------------------
+
+
+def test_file_menu_has_the_standard_entries_and_shortcuts(qapp):
+    from PySide6.QtGui import QKeySequence
+
+    window = MainWindow()
+    labels = [a.text() for a in _file_menu(window).actions() if a.text()]
+    assert labels == [
+        "New Window", "Open...", "Open Recent", "Close Window",
+        "Save", "Save As...", "Run Pipeline", "Force Full Run",
+    ]
+    assert _save_action(window, "New Window").shortcut() == QKeySequence(QKeySequence.New)
+    assert _save_action(window, "Open...").shortcut() == QKeySequence(QKeySequence.Open)
+    assert QKeySequence("Ctrl+R") in window._run_action.shortcuts()
+    assert QKeySequence("Ctrl+Shift+R") in window._force_run_action.shortcuts()
+    window.close()
+
+
+def _file_menu(window):
+    return next(a.menu() for a in window.menuBar().actions() if a.text() == "File")
+
+
+def test_launch_starts_empty_even_after_saving(qapp, tmp_path, _restore_settings):
+    window, _load, _plot = _saveable_window()
+    window._save_to(str(tmp_path / "doc.json"))
+    window.close()
+
+    fresh = MainWindow()
+    assert fresh._canvas.graph.all_nodes() == []
+    assert fresh.windowTitle() == "ruyso-app - Untitled"
+    fresh.close()
+
+
+def test_open_recent_lists_saved_files_and_reopens_them(qapp, tmp_path, _restore_settings):
+    app_settings.set("general.recent_pipelines", [])
+    window, _load, _plot = _saveable_window()
+    path = tmp_path / "doc.json"
+    window._save_to(str(path))
+    window._save_to(str(tmp_path / "other.json"))
+    window.close()
+
+    fresh = MainWindow()
+    fresh._fill_recent_menu()
+    entries = [a.text() for a in fresh._recent_menu.actions() if a.text()]
+    assert entries[0].startswith("other.json") and entries[1].startswith("doc.json")
+    next(a for a in fresh._recent_menu.actions() if a.text().startswith("doc.json")).trigger()
+    assert fresh._pipeline_path == str(path)
+    assert len(fresh._canvas.graph.all_nodes()) == 2
+
+    next(a for a in fresh._recent_menu.actions() if a.text() == "Clear Menu").trigger()
+    assert app_settings.get("general.recent_pipelines") == []
+    fresh.close()
+
+
+def test_new_window_is_a_separate_empty_document(qapp):
+    window, _load, _plot = _saveable_window()
+    other = window._on_new_window()
+    assert other is not window and other.isVisible()
+    assert other._canvas.graph.all_nodes() == []
+    assert len(window._canvas.graph.all_nodes()) == 2
+    other.close()
+    window.close()
+
+
+def test_save_as_can_write_a_python_script(qapp, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog
+
+    target = tmp_path / "pipeline"
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(target), "Python script (*.py)")
+    )
+    window, _load, _plot = _saveable_window()
+    window._on_save_pipeline_as()
+    script = tmp_path / "pipeline.py"
+    assert "example_data" in script.read_text()
+    # A script is an export: the document is still unsaved and untitled.
+    assert window._pipeline_path is None
+    window.close()
+

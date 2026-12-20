@@ -47,7 +47,7 @@ from ruyso_app.core.registry import NodeRegistry
 
 NodeRegistry.discover_package(ruyso_app.nodes)
 NODE_COUNT = len(NodeRegistry.all())
-assert NODE_COUNT >= 130, f"node discovery is broken at build time ({NODE_COUNT} nodes)"
+assert NODE_COUNT >= 133, f"node discovery is broken at build time ({NODE_COUNT} nodes)"
 
 ESTIMATOR_MODULES = sorted(
     {

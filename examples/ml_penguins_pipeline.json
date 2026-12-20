@@ -4,7 +4,7 @@
       "id": "Csv Loader",
       "node_type": "csv_loader",
       "params": {
-        "filepath": "/Users/antoinemerienne/Downloads/ruyso-app-5/examples/penguins_cleaned.csv",
+        "filepath": "examples/penguins_cleaned.csv",
         "datetime_columns": null,
         "datetime_format": null,
         "sep": ","

@@ -1,0 +1,59 @@
+{
+  "nodes": [
+    {
+      "id": "iris",
+      "node_type": "example_data",
+      "params": {
+        "dataset": "sklearn/iris"
+      }
+    },
+    {
+      "id": "equations",
+      "node_type": "structural_model",
+      "params": {
+        "equations": "y = alpha + beta*x + e"
+      }
+    },
+    {
+      "id": "map",
+      "node_type": "structural_map",
+      "params": {
+        "mapping": "{\"y\": \"sepal length (cm)\", \"x\": \"sepal width (cm)\"}"
+      }
+    },
+    {
+      "id": "estimate",
+      "node_type": "structural_estimate",
+      "params": {
+        "method": "nuts",
+        "priors": "{\"beta\": {\"dist\": \"normal\", \"a\": 0, \"b\": 1, \"lower\": null, \"upper\": null}}"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "iris",
+      "source_port": "df",
+      "target_node": "map",
+      "target_port": "df"
+    },
+    {
+      "source_node": "equations",
+      "source_port": "model",
+      "target_node": "map",
+      "target_port": "model"
+    },
+    {
+      "source_node": "iris",
+      "source_port": "df",
+      "target_node": "estimate",
+      "target_port": "df"
+    },
+    {
+      "source_node": "map",
+      "source_port": "model",
+      "target_node": "estimate",
+      "target_port": "model"
+    }
+  ]
+}

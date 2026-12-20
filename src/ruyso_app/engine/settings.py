@@ -32,12 +32,12 @@ from typing import Any
 DEFAULTS: dict[str, Any] = {
     # -- General -------------------------------------------------------
     "general.restore_window": True,
-    "general.restore_last_pipeline": False,
     "general.confirm_on_close": True,
     "general.default_folder": "",
     #: Written by the app, not shown in the dialog.
     "general.window_geometry": "",
-    "general.last_pipeline": "",
+    #: File ▸ Open Recent, most recent first.
+    "general.recent_pipelines": [],
     # -- Appearance ----------------------------------------------------
     "appearance.theme": "system",  # system | dark | light
     "appearance.accent_color": "",  # blank = the theme's own accent
@@ -114,7 +114,7 @@ def _install_toolbox_default() -> None:
 _install_toolbox_default()
 
 #: Keys the app maintains itself; the dialog neither shows nor resets them.
-INTERNAL_KEYS = frozenset({"general.window_geometry", "general.last_pipeline"})
+INTERNAL_KEYS = frozenset({"general.window_geometry", "general.recent_pipelines"})
 
 #: In-process copy of the file, so a lookup during a run costs nothing.
 #: ``None`` until first read; :func:`reload` drops it.

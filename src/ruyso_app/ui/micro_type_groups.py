@@ -107,6 +107,8 @@ MICRO_TYPE_GROUPS: dict[str, list[list[str]]] = {
             "knn_fit",
             "naive_bayes_fit",
         ],
+        # structural models -- user-written equations, MLE / Bayesian
+        ["structural_model", "structural_map", "structural_estimate"],
         # unsupervised fits (clustering -- no target column) are a
         # trailing, alphabetical group: everything not listed above.
         # New clustering nodes join it automatically.

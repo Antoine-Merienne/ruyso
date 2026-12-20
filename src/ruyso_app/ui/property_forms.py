@@ -56,6 +56,7 @@ from ruyso_app.core.params import (
     is_code_field,
     is_axis_limit_field,
     is_optimize_bounds_field,
+    is_prior_table_field,
     reactive_choice_spec,
     visible_unless,
     visible_when,
@@ -144,7 +145,8 @@ class FieldSpec:
     checkbox_list: dict | None = None
     #: ``{"column": <field>}`` for a rename-categories table field, or None.
     category_map: dict | None = None
-    #: ``{"keys": [...]}`` for a key -> column mapping table, or None.
+    #: ``{"keys": [...], "keys_from": .., "extra_choices": [...]}`` for a
+    #: key -> column mapping table, or None.
     column_map: dict | None = None
     #: ``{"lo":.., "hi":.., "step":..}`` for a bounded-float slider, or None.
     unit_interval: dict | None = None
@@ -152,6 +154,8 @@ class FieldSpec:
     is_code: bool = False
     #: True for a fit node's "optimize" bounds table (``core.params.optimize_bounds_field``).
     is_optimize_bounds: bool = False
+    #: True for a structural model's prior table (``core.params.prior_table_field``).
+    is_prior_table: bool = False
     #: True for one edge of a manual axis range (``core.params.axis_limit_field``):
     #: a text box the panel prefills with the limit the last run's plot used.
     is_axis_limit: bool = False
@@ -199,6 +203,7 @@ def iter_field_specs(params_schema: type[NodeParams]) -> Iterator[FieldSpec]:
             unit_interval=unit_interval_spec(field_info),
             is_code=is_code_field(field_info),
             is_optimize_bounds=is_optimize_bounds_field(field_info),
+            is_prior_table=is_prior_table_field(field_info),
             is_axis_limit=is_axis_limit_field(field_info),
             visible_when=visible_when(field_info),
             visible_when_set=visible_when_set(field_info),

@@ -9,6 +9,7 @@ Concrete node implementations, grouped by category:
 - models.py      -> modeling nodes (e.g. TrainTestSplit, LinearRegressionFit)
 - viz.py         -> visualization nodes (e.g. MatplotlibPlot)
 - export.py      -> artifact export nodes (e.g. ExportFigure)
+- structural.py  -> user-written equation models estimated by MLE / Bayes
 
 Each module registers its node classes with the NodeRegistry via the
 ``@register_node`` decorator at import time. Call
@@ -36,6 +37,7 @@ __all__ = (
     "model_ops",
     "models",
     "statistics",
+    "structural",
     "transforms",
     "viz",
 )

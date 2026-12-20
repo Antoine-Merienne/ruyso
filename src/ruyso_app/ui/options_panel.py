@@ -199,6 +199,11 @@ class OptionsPanel(QWidget):
         self._column_maps: dict[str, object] = {}
         # code field name -> refresh_hint()  (updates the column-name hint)
         self._code_hints: dict[str, object] = {}
+        # prior-table field name -> repopulate()  (rows follow the upstream model)
+        self._prior_tables: dict[str, object] = {}
+        #: Names exposed by the value on the node's ``model`` input
+        #: (``column_spec.input_model_names``): structural symbols / parameters.
+        self._model_names: dict[str, list[str]] = {}
 
         self._title = QLabel("Options", self)
         self._title.setStyleSheet("font-weight: bold;")
@@ -316,6 +321,7 @@ class OptionsPanel(QWidget):
         node_types_by_category: dict[str, list[str]],
         input_columns: dict[str, str] | None = None,
         column_values: dict[str, list[str]] | None = None,
+        model_names: dict[str, list[str]] | None = None,
     ) -> None:
         """
         Populate the panel for ``node``.
@@ -328,6 +334,8 @@ class OptionsPanel(QWidget):
                 DataFrame from the last run, or ``None`` if unavailable.
             column_values: ``{column: [distinct values]}`` for the input
                 DataFrame's categorical columns (rename-categories editor).
+            model_names: names exposed by the node's ``model`` input
+                (structural symbols / parameters), keyed by attribute.
         """
         self.flush_recompute()  # commit the previous node's pending ticks
         core_cls = type(node).CORE_NODE_CLASS
@@ -335,6 +343,7 @@ class OptionsPanel(QWidget):
         self._node = node
         self._input_columns = input_columns
         self._column_values = dict(column_values or {})
+        self._model_names = dict(model_names or {})
 
         self.set_category(core_cls.category)
 
@@ -376,6 +385,7 @@ class OptionsPanel(QWidget):
         self,
         input_columns: dict[str, str] | None,
         column_values: dict[str, list[str]] | None = None,
+        model_names: dict[str, list[str]] | None = None,
     ) -> None:
         """
         Update the column pickers in place (e.g. after a background
@@ -385,6 +395,10 @@ class OptionsPanel(QWidget):
         self._input_columns = input_columns
         if column_values is not None:
             self._column_values = dict(column_values)
+        if model_names is not None:
+            self._model_names = dict(model_names)
+        for repopulate in self._prior_tables.values():
+            repopulate()
         columns = sorted(input_columns or {})
         for name, entry in self._column_fields.items():
             entry[4](columns)  # set_items
@@ -479,6 +493,7 @@ class OptionsPanel(QWidget):
         self._category_maps.clear()
         self._column_maps.clear()
         self._code_hints.clear()
+        self._prior_tables.clear()
         self._axis_limit_edits.clear()
         self._field_errors.clear()  # the widgets they pointed at are gone
 
@@ -696,6 +711,9 @@ class OptionsPanel(QWidget):
 
         if spec.is_optimize_bounds:
             return self._build_optimize_bounds_widget(node, spec)
+
+        if spec.is_prior_table:
+            return self._build_prior_table_widget(node, spec)
 
         if spec.is_axis_limit:
             return self._build_axis_limit_widget(node, spec, current)
@@ -1350,13 +1368,17 @@ class OptionsPanel(QWidget):
 
     def _build_column_map_widget(self, node: BaseNode, spec) -> QWidget:
         """
-        A scrollable table: each fixed key in ``spec.column_map["keys"]``
-        faces a dropdown of the input DataFrame's columns (blank =
-        unmapped). Stored as a JSON ``{key: column}`` string; refreshed
-        in place when the input columns arrive.
+        A scrollable table: each key faces a dropdown of the input
+        DataFrame's columns (blank = unmapped). The keys are fixed
+        (``spec.column_map["keys"]``) or, with ``keys_from``, the names the
+        upstream model exposes -- rows are rebuilt when that list changes.
+        ``extra_choices`` lead every dropdown. Stored as a JSON
+        ``{key: column}`` string; refreshed in place when the input
+        columns arrive.
         """
         name = spec.name
-        keys: list[str] = list(spec.column_map["keys"])
+        keys_from = spec.column_map.get("keys_from")
+        extra: list[str] = list(spec.column_map.get("extra_choices") or [])
 
         inner = QWidget()
         form = QFormLayout(inner)
@@ -1371,6 +1393,11 @@ class OptionsPanel(QWidget):
         scroll.setMinimumHeight(48)
 
         combos: dict[str, QComboBox] = {}
+
+        def current_keys() -> list[str]:
+            if keys_from:
+                return list(self._model_names.get(keys_from, []))
+            return list(spec.column_map["keys"])
 
         def stored_map() -> dict[str, str]:
             try:
@@ -1394,23 +1421,145 @@ class OptionsPanel(QWidget):
         def repopulate() -> None:
             columns = sorted(self._input_columns or {})
             current = stored_map()
-            if not combos:  # first build
+            keys = current_keys()
+            if list(combos) != keys:  # first build, or the upstream names changed
+                while form.rowCount():
+                    form.removeRow(0)
+                combos.clear()
                 for key in keys:
                     combo = QComboBox()
                     combo.currentTextChanged.connect(lambda _t: commit())
                     combos[key] = combo
                     form.addRow(key, combo)
+                if not keys and keys_from:
+                    hint = QLabel("run the upstream model to list its names")
+                    hint.setStyleSheet("color: gray; font-size: 11px;")
+                    form.addRow(hint)
+            choices = [_BLANK, *extra, *columns]
             for key, combo in combos.items():
                 combo.blockSignals(True)
                 kept = current.get(key, combo.currentText())
                 combo.clear()
-                combo.addItems([_BLANK, *columns])
-                combo.setCurrentText(kept if kept in columns else _BLANK)
+                combo.addItems(choices)
+                combo.setCurrentText(kept if kept in choices else _BLANK)
                 combo.blockSignals(False)
 
         repopulate()
         self._column_maps[name] = repopulate
         return scroll
+
+    def _build_prior_table_widget(self, node: BaseNode, spec) -> QWidget:
+        """
+        ``structural_estimate``'s priors (``core.params.prior_table_field``):
+        one block per name in the upstream model's ``ruyso_parameters`` --
+        a distribution dropdown with its one or two arguments, then
+        optional lower / upper bounds (blank = none). Stored as JSON
+        ``{param: {dist, a, b, lower, upper}}``, written only on an edit
+        and batched, so typing a number does not start an MCMC run.
+        """
+        from ruyso_app.structural.model import DEFAULT_ARGS, DISTRIBUTIONS, default_prior
+
+        name = spec.name
+        inner = QWidget()
+        form = QFormLayout(inner)
+        form.setContentsMargins(4, 6, 4, 6)
+        form.setSpacing(6)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        rows: dict[str, tuple] = {}
+
+        def stored() -> dict:
+            try:
+                data = json.loads(node.get_property(name) or "{}")
+            except (ValueError, TypeError):
+                return {}
+            return data if isinstance(data, dict) else {}
+
+        def bound_text(value) -> str:
+            return "" if value is None or value == "" else f"{float(value):g}"
+
+        def commit() -> None:
+            out = {}
+            for pname, (dist, a, b, lo, hi) in rows.items():
+                entry = {"dist": dist.currentText(), "a": a.value(), "b": b.value()}
+                for key, edit in (("lower", lo), ("upper", hi)):
+                    try:
+                        entry[key] = float(edit.text())
+                    except ValueError:
+                        entry[key] = None
+                out[pname] = entry
+            self._write_batched(node, name, json.dumps(out, ensure_ascii=False))
+
+        def label_args(dist: QComboBox, a: QDoubleSpinBox, b: QDoubleSpinBox) -> None:
+            a_label, b_label, _support = DISTRIBUTIONS[dist.currentText()]
+            for spin, label in ((a, a_label), (b, b_label)):
+                spin.setVisible(label is not None)
+                spin.setPrefix(f"{label} = " if label else "")
+
+        def make_row(pname: str, entry: dict) -> QWidget:
+            dist = QComboBox()
+            dist.addItems(list(DISTRIBUTIONS))
+            a, b = QDoubleSpinBox(), QDoubleSpinBox()
+            for spin in (a, b):
+                spin.setRange(-1e9, 1e9)
+                spin.setDecimals(4)
+            lo, hi = QLineEdit(), QLineEdit()
+            lo.setPlaceholderText("lower: none")
+            hi.setPlaceholderText("upper: none")
+            choice = entry.get("dist") if entry.get("dist") in DISTRIBUTIONS else "flat"
+            dist.setCurrentText(choice)
+            defaults = DEFAULT_ARGS[choice]
+            a.setValue(float(entry.get("a", defaults[0]) or 0.0))
+            b.setValue(float(entry.get("b", defaults[1]) or 0.0))
+            lo.setText(bound_text(entry.get("lower")))
+            hi.setText(bound_text(entry.get("upper")))
+            label_args(dist, a, b)
+
+            def on_dist(text: str) -> None:
+                a.blockSignals(True)
+                b.blockSignals(True)
+                a.setValue(DEFAULT_ARGS[text][0])
+                b.setValue(DEFAULT_ARGS[text][1])
+                a.blockSignals(False)
+                b.blockSignals(False)
+                label_args(dist, a, b)
+                commit()
+
+            dist.currentTextChanged.connect(on_dist)
+            a.valueChanged.connect(lambda _v: commit())
+            b.valueChanged.connect(lambda _v: commit())
+            lo.editingFinished.connect(commit)
+            hi.editingFinished.connect(commit)
+            rows[pname] = (dist, a, b, lo, hi)
+
+            block = QWidget()
+            box = QVBoxLayout(block)
+            box.setContentsMargins(0, 0, 0, 0)
+            box.setSpacing(2)
+            for widgets in ((dist, a, b), (lo, hi)):
+                line = QHBoxLayout()
+                for w in widgets:
+                    line.addWidget(w)
+                box.addLayout(line)
+            return block
+
+        def repopulate() -> None:
+            params = list(self._model_names.get("ruyso_parameters", []))
+            if list(rows) == params and params:
+                return
+            while form.rowCount():
+                form.removeRow(0)
+            rows.clear()
+            saved = stored()
+            for pname in params:
+                form.addRow(pname, make_row(pname, saved.get(pname) or default_prior(pname)))
+            if not params:
+                hint = QLabel("run the structural_map node to list the parameters")
+                hint.setStyleSheet("color: gray; font-size: 11px;")
+                form.addRow(hint)
+
+        repopulate()
+        self._prior_tables[name] = repopulate
+        return inner
 
     #: Fields of a fit node's own params schema that belong to the
     #: "optimize" section itself (not a hyperparameter someone would

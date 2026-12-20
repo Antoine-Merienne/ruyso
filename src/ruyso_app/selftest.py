@@ -36,6 +36,7 @@ _EXPECTED_NODES = {
     "model_ops": "predict",
     "models": "random_forest_fit",
     "statistics": "normality_test",
+    "structural": "structural_estimate",
     "transforms": "drop_na",
     "viz": "matplotlib_plot",
 }
@@ -175,6 +176,24 @@ def run() -> int:
         if failed:
             raise AssertionError("example datasets missing: " + "; ".join(failed))
         checks.append(f"{len(datasets)} datasets")
+
+        # 3c. a structural model: sympy parses and differentiates, the
+        # generated numpy code is exec'd, scipy optimises, NUTS samples.
+        from ruyso_app.nodes.structural import StructuralEstimate, StructuralMap, StructuralModel
+
+        penguins = report.outputs["clean"]["df"]
+        spec = StructuralModel(
+            params={"equations": "log(body_mass_g) = a + b*log(flipper_length_mm) + e"}
+        ).run()["model"]
+        mapped = StructuralMap().run(df=penguins, model=spec)["model"]
+        for method in ("mle", "nuts"):
+            fit = StructuralEstimate(
+                params={"method": method, "chains": 1, "draws": 50, "tune": 50}
+            ).run(df=penguins, model=mapped)
+            slope = float(fit["params"].set_index("parameter").loc["b", "estimate"])
+            if not 1.0 < slope < 4.0:
+                raise AssertionError(f"structural {method} estimate is off: b = {slope}")
+        checks.append("structural")
 
         # 4. the figure actually rasterises and vectorises
         from ruyso_app.ui.node_preview import figure_to_png_bytes, figure_to_svg_bytes
