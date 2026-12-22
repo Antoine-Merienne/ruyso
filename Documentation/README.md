@@ -1,30 +1,55 @@
 # Ruyso documentation
 
-New to Ruyso? Start with the [download and five-minute tutorial](../README.md).
+Ruyso lets you explore data, draw charts and build predictions by wiring boxes together, without writing code. This booklet assumes no background in statistics or programming.
 
-## Nodes, by macro type
+![A finished pipeline: load, clean, draw, report](images/tutorials/1_first_chart.png)
 
-| Macro type | Colour | What it does |
+## Start here
+
+1. [Install Ruyso](../README.md#download)
+2. [How Ruyso works](guide/concepts.md): the few words you need
+3. [Your first chart](guide/tutorials/1-first-chart.md)
+
+## Learn by doing
+
+| Tutorial | You will learn to |
+|---|---|
+| [1. Your first chart](guide/tutorials/1-first-chart.md) | load, clean, draw |
+| [2. Clean a real file](guide/tutorials/2-clean-a-file.md) | handle separators, dates and gaps |
+| [3. Compare two groups](guide/tutorials/3-compare-groups.md) | tell a real difference from chance |
+| [4. Predict a category](guide/tutorials/4-predict.md) | train a model and judge it fairly |
+| [5. Find hidden groups](guide/tutorials/5-find-groups.md) | group similar rows |
+| [6. Forecast a series](guide/tutorials/6-forecast.md) | look two years ahead |
+| [7. Draw a map](guide/tutorials/7-map.md) | turn coordinates into a map |
+| [8. Write your own model](guide/tutorials/8-structural-model.md) | estimate an equation |
+
+## Find something
+
+- [I want to…](guide/i-want-to.md): from a task to the right node
+- [All nodes, A to Z](nodes/README.md)
+- [Troubleshooting](guide/troubleshooting.md): when something looks wrong
+- [Glossary](guide/glossary.md): statistics words in plain English
+
+## The nodes, by family
+
+| Family | Colour | What it is for |
 |---|---|---|
-| [Data Loader](nodes/loading.md) | blue | Reads a file (CSV, Excel, Parquet, GeoJSON…) or a bundled example dataset |
-| [Transformer](nodes/transform.md) | orange | Cleans, filters, reshapes, encodes, and handles dates and maps |
-| [Model](nodes/model.md) | green | Fits scikit-learn models and structural models written as equations, then predicts, scores and explains them |
-| [Statistics](nodes/statistics.md) | grey | Hypothesis tests, regressions, PCA / ICA / t-SNE, ARIMA and VAR |
-| [Grapher](nodes/grapher.md) | purple | Charts, maps, model diagnostics and tables as figures |
-| [Exporter](nodes/export.md) | brown | Writes figures, tables and map data to files, or to the Dashboard |
+| [Data Loader](nodes/loading.md) | blue | open a file, or a ready-made example |
+| [Transformer](nodes/transform.md) | orange | clean, filter, total, combine |
+| [Model](nodes/model.md) | green | learn from data, predict, find groups |
+| [Statistics](nodes/statistics.md) | grey | test, measure, forecast |
+| [Grapher](nodes/grapher.md) | purple | draw charts and maps |
+| [Exporter](nodes/export.md) | brown | save charts and tables |
 
-## Panels
+## The app, screen by screen
 
-- [Pipeline tab](panels/pipeline.md): the canvas, adding and wiring nodes, automatic runs, figure previews
-- [Options panel](panels/options.md): editing the selected node
-- [Table tab](panels/table.md): every table the pipeline produces
-- [Dashboard tab](panels/dashboard.md): assembling figures into a report
-- [Structural Model tab](panels/structural.md): writing a structural model's equations
-- [Run log and Problems](panels/problems.md): what ran, and what went wrong
-- [Preferences](panels/preferences.md): defaults, caching and toolboxes
+- [Pipeline tab](panels/pipeline.md): build
+- [Options panel](panels/options.md): adjust
+- [Table tab](panels/table.md): check your data
+- [Dashboard tab](panels/dashboard.md): make a report
+- [Structural Model tab](panels/structural.md): write equations
+- [Log, Problems, Figures and Documentation](panels/problems.md): fix what fails, browse your charts, read about a node
+- [Preferences](panels/preferences.md): make it yours
+- [Menus, shortcuts, files and other features](features.md)
 
-## Everything else
-
-- [Other features](features.md): menus and shortcuts, the pipeline file, running without the app,
-  exporting to Python, datetime formats
-- [Development](development.md): architecture, tests and design decisions
+Working on Ruyso itself? See [Development](development.md).

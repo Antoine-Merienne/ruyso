@@ -25,6 +25,9 @@ dependencies = [
     "mapclassify>=2.6",
     "pyarrow",
     "openpyxl",
+    # HTTPS for web data (core/web.py): Python on macOS and a frozen app
+    # have no certificate list of their own
+    "certifi",
     "optuna",
     # structural models: parses and differentiates the user's equations
     "sympy",

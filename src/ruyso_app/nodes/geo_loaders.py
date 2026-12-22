@@ -34,7 +34,7 @@ class GeoJSONLoader(Node):
 
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
-        return {"gdf": gpd.read_file(self.params.filepath)}
+        return {"gdf": gpd.read_file(self.params.local_path())}
 
 
 @register_node
@@ -49,7 +49,7 @@ class ShapefileLoader(Node):
 
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
-        return {"gdf": gpd.read_file(self.params.filepath)}
+        return {"gdf": gpd.read_file(self.params.local_path())}
 
 
 class GeoPackageLoaderParams(LoaderParams):
@@ -73,7 +73,7 @@ class GeoPackageLoader(Node):
 
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
-        return {"gdf": gpd.read_file(self.params.filepath, layer=self.params.layer or None)}
+        return {"gdf": gpd.read_file(self.params.local_path(), layer=self.params.layer or None)}
 
 
 @register_node
@@ -95,7 +95,7 @@ class GeoParquetLoader(Node):
 
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
-        return {"gdf": gpd.read_parquet(self.params.filepath)}
+        return {"gdf": gpd.read_parquet(self.params.local_path())}
 
 
 @register_node
@@ -116,4 +116,4 @@ class GeoFeatherLoader(Node):
 
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
-        return {"gdf": gpd.read_feather(self.params.filepath)}
+        return {"gdf": gpd.read_feather(self.params.local_path())}

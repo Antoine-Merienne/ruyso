@@ -1,0 +1,874 @@
+# What each setting does, in plain words. Read by build.py, which adds the
+# default, the choices and "shown when" from the code: do not repeat them here.
+#
+# The most specific text wins: [nodes.<type>], then [categories.<category>],
+# then [common]. Write for someone who has never done data analysis.
+
+# ---------------------------------------------------------------- shared groups
+
+[groups.chart]
+category = "grapher"
+title = "shared chart settings"
+link = "#settings-every-chart-shares"
+varies = ["fig_width", "fig_height", "legend_location", "show_grid"]
+
+[groups.chart.fields]
+title = "Text above the chart. Blank means no title."
+title_font_size = "Size of the title."
+title_bold = "Bold title."
+title_italic = "Italic title."
+fig_width = "Width of the chart, in inches."
+fig_height = "Height of the chart, in inches."
+axis_font_size = "Size of the axis names and numbers."
+x_label = "Name written under the horizontal axis. Blank uses the column name."
+y_label = "Name written beside the vertical axis. Blank uses the column name."
+x_min = "Left edge of the horizontal axis. Blank fits the data. Takes a number, or a date such as `2021-03-01`."
+x_max = "Right edge of the horizontal axis. Blank fits the data."
+y_min = "Bottom edge of the vertical axis. Blank fits the data. Type `0` to start from zero."
+y_max = "Top edge of the vertical axis. Blank fits the data."
+log_x = "Use a logarithmic horizontal axis: each step multiplies instead of adding. Useful when values span from tiny to huge."
+log_y = "The same, for the vertical axis."
+show_grid = "Faint lines behind the chart to help read values."
+show_box = "Draw all four sides of the frame instead of only left and bottom."
+show_legend = "Show the box explaining what each colour or shape means."
+legend_title = "Heading of the legend. Blank uses the column name."
+legend_location = "Where the legend sits. `best` finds the emptiest corner; `outside right` keeps it off the chart."
+legend_font_size = "Size of the legend text."
+
+[groups.optimize]
+category = "model"
+title = "automatic tuning settings"
+link = "#let-ruyso-tune-the-settings"
+
+[groups.optimize.fields]
+optimize = "Try many combinations of settings and keep the best. Needs `X_test` and `y_test` wired in."
+optimize_bounds = "The settings to search, each with a lowest and a highest value to try. Tick at least one."
+optimize_metric = "The score to improve. One that does not suit the model is replaced by `accuracy` (categories) or `r2` (numbers)."
+optimize_method = "How combinations are chosen. `tpe` learns from earlier tries and is a good default, `random` picks blindly, `cmaes` suits many numeric settings at once, `grid` tries evenly spaced values."
+optimize_n_trials = "How many combinations to try. More is slower and usually better."
+
+[groups.dates]
+category = "loading"
+title = "date settings"
+link = "#dates-in-text-files"
+
+[groups.dates.fields]
+parse_dates = "Turn date columns into real dates while reading, so they sort and plot in time order."
+datetime_columns = "Which columns hold dates, separated by commas. Blank finds them for you, converting only columns that clearly hold dates."
+datetime_format = "How dates are written in the file, e.g. `%d/%m/%Y` for 31/12/2024. Blank guesses. See [date patterns](../features.md#date-patterns)."
+
+# ---------------------------------------------------------------- everywhere
+
+[common]
+filepath = "The file. Click **Browse…** to pick it, or paste a web address."
+random_state = "Any number. The same number gives the same random choices, so results can be repeated."
+column = "The numeric column to use."
+confidence_level = "How sure the interval should be. `0.95` means a 95% interval; higher makes it wider."
+standardize = "Put every column on the same scale first, so one measured in thousands does not outweigh one measured in units. Leave on unless your columns already share a unit."
+max_iter = "Most rounds of calculation before stopping. Raise it if the node says it did not converge."
+tol = "How small an improvement must be before the calculation stops. Smaller is slower and more precise."
+value_column = "The numeric column to use."
+
+[categories.loading]
+columns = "Read only these columns, separated by commas. Blank reads them all."
+
+[categories.transform]
+column = "The column to act on."
+replace = "Remove the original column once the new one is made."
+datetime_format = "How the dates are written, e.g. `%d/%m/%Y`. Blank guesses. See [date patterns](../features.md#date-patterns)."
+project_to = "The map system used for measuring. `auto (UTM)` picks a suitable one in metres. Blank uses the layer's own, which must not be in degrees."
+crs = "The map system, as an EPSG code. `EPSG:4326` is ordinary longitude and latitude."
+
+[categories.export]
+title = "Heading shown above the figure on the Dashboard. Blank means none."
+
+# ---------------------------------------------------------------- model
+
+[categories.model]
+task = "`classifier` predicts a category (yes/no, species…); `regressor` predicts a number (price, weight…)."
+cluster_column = "Name of the new column holding each row's group number."
+fit_intercept = "Let the line start anywhere rather than forcing it through zero. Leave on in nearly every case."
+copy_X = "Work on a copy of the data. Leave on."
+positive = "Force every coefficient to be zero or more."
+n_jobs = "How many processor cores to use. `0` uses one, `-1` uses them all. Has no effect in the downloaded app, which uses one."
+class_weight = "`balanced` gives rare categories more weight. Try it when one category is much more common than the others."
+tol = "How small an improvement must be before the calculation stops. Smaller is slower and more precise."
+warm_start = "Advanced: reuse the previous solution as a starting point. No effect in a pipeline."
+precompute = "Advanced: prepare a table in advance to speed up many-row data. Does not change the result."
+selection = "Advanced: the order in which coefficients are updated. `random` can be faster with many columns."
+n_estimators = "How many trees to build. More is slower and steadier."
+max_depth = "Most questions a tree may ask in a row. `0` means no limit. Lower it if the model does well on training data but badly on test data."
+min_samples_split = "Fewest rows a branch needs before it may split again. Higher gives a simpler tree."
+min_samples_leaf = "Fewest rows allowed at the end of a branch. Higher gives a simpler, steadier tree."
+min_weight_fraction_leaf = "Advanced: like `min_samples_leaf`, as a share of all the rows."
+max_features = "How many columns are considered at each split. `none` uses all, `sqrt` the square root of their number, `log2` its logarithm."
+max_leaf_nodes = "Most final branches in a tree. `0` means no limit."
+min_impurity_decrease = "Advanced: split only when it improves the tree by at least this much."
+ccp_alpha = "Prunes weak branches afterwards. `0` prunes nothing; higher gives a smaller tree."
+classifier_criterion = "How the quality of a split is measured. The choices usually give similar trees."
+regressor_criterion = "How the error of a split is measured. `squared_error` is standard; `absolute_error` is less swayed by extreme values but slow; `poisson` suits counts."
+learning_rate = "How much each new tree corrects the previous ones. Lower needs more trees and often predicts better."
+algorithm = "Advanced: how neighbours are searched for. Changes the speed, not the result."
+leaf_size = "Advanced: affects the speed of the search, not the result."
+n_clusters = "How many groups to make."
+metric = "How distance between two rows is measured. `euclidean` is ordinary straight-line distance."
+init = "How the first centres are picked. `k-means++` spreads them out and is the better choice."
+n_init = "How many times to start over from different centres, keeping the best result."
+prediction_column = "Name of the new column holding the predictions."
+
+[nodes.adaboost_fit]
+regressor_loss = "How strongly large errors are weighted: `linear`, `square` or `exponential`, from mildest to strongest."
+learning_rate = "How much each new tree counts. Lower needs more trees."
+
+[nodes.agglomerative_clustering_fit]
+linkage = "How the distance between two groups is judged. `ward` makes compact groups of similar size and needs `euclidean`; `complete` uses the farthest rows, `average` the average, `single` the nearest."
+
+[nodes.dbscan_fit]
+eps = "How close two rows must be to count as neighbours. The key setting: too small and everything is noise, too large and everything is one group."
+min_samples = "How many neighbours a row needs to start a group. Higher marks more rows as noise."
+
+[nodes.decision_tree_fit]
+splitter = "`best` looks for the best split; `random` picks among random ones."
+
+[nodes.elastic_net_fit]
+alpha = "Strength of the simplification. `0` is plain linear regression; higher shrinks coefficients more."
+l1_ratio = "The mix: `0` behaves like `ridge_fit`, `1` like `lasso_fit`."
+
+[nodes.lasso_fit]
+alpha = "Strength of the simplification. Higher sets more coefficients to exactly zero."
+
+[nodes.ridge_fit]
+alpha = "Strength of the simplification. Higher shrinks the coefficients more."
+max_iter = "Most rounds of calculation, for the solvers that use them. `0` lets the solver decide."
+solver = "Advanced: the calculation method. `auto` picks one for your data."
+
+[nodes.gaussian_mixture_fit]
+n_components = "How many groups to make. The default of 1 finds nothing, so set it."
+covariance_type = "Shape allowed for the groups. `full`: any ellipse, each its own. `tied`: one shared ellipse. `diag`: ellipses aligned with the axes. `spherical`: circles."
+reg_covar = "Advanced: a tiny amount added for numerical safety. Raise it slightly if the fit fails."
+init_params = "How the starting groups are found."
+
+[nodes.gradient_boosting_fit]
+classifier_loss = "What is minimised. `log_loss` is standard; `exponential` works for two categories only."
+regressor_loss = "What is minimised. `squared_error` is standard; `absolute_error` and `huber` resist extreme values; `quantile` predicts a high value rather than the average."
+subsample = "Share of the rows each tree sees. Below 1 adds some randomness, which can prevent overfitting."
+criterion = "Advanced: how the quality of a split is measured."
+validation_fraction = "Share of the training rows kept aside to decide when to stop early. Used only with `n_iter_no_change`."
+n_iter_no_change = "Stop after this many trees without improvement. `0` builds every tree."
+max_depth = "Most questions each tree may ask in a row. Small values (2 to 5) work best here."
+
+[nodes.hdbscan_fit]
+min_cluster_size = "Smallest number of rows that counts as a group. The main setting."
+min_samples = "How cautious to be. Higher marks more rows as noise."
+cluster_selection_epsilon = "Merge groups closer than this distance. `0` merges none."
+alpha = "Advanced: how readily groups are split. Leave at `1`."
+cluster_selection_method = "`eom` prefers a few large groups; `leaf` prefers many small ones."
+copy_input = "Work on a copy of the data. Leave on."
+
+[nodes.kmeans_fit]
+algorithm = "Advanced: the calculation method. `elkan` can be faster when groups are well separated."
+
+[nodes.minibatch_kmeans_fit]
+batch_size = "How many rows are used at a time. Larger is slower and more precise."
+max_no_improvement = "Stop after this many batches without improvement."
+tol = "Stop when the centres move less than this. `0` turns this rule off."
+
+[nodes.knn_fit]
+n_neighbors = "How many nearest rows vote on the answer. Small follows every detail; large gives smoother answers."
+weights = "`uniform` gives each neighbour one vote; `distance` lets closer ones count more."
+p = "Used by the `minkowski` distance: `2` is straight-line distance, `1` adds up the difference on each column."
+
+[nodes.logistic_regression_fit]
+C = "How freely the model may follow the data. Lower simplifies more."
+l1_ratio = "The kind of simplification. `0` shrinks coefficients; `1` can set some to zero; in between mixes both. Anything above `0` needs the `saga` solver (or `liblinear`, for `1` with two categories)."
+solver = "Advanced: the calculation method. `lbfgs` suits most data."
+
+[nodes.naive_bayes_fit]
+var_smoothing = "Advanced: a tiny amount added for numerical safety."
+
+[nodes.random_forest_fit]
+bootstrap = "Show each tree a random draw of the rows. This is what makes a forest steadier than one tree."
+oob_score = "Advanced: also score each tree on the rows it did not see. Kept inside the model, not shown in a table."
+
+[nodes.spectral_clustering_fit]
+affinity = "How similarity is measured. `rbf` fades with distance; `nearest_neighbors` links each row to its closest ones."
+n_neighbors = "How many neighbours to link, for `nearest_neighbors`."
+gamma = "How fast similarity fades with distance, for `rbf`. Higher makes tighter groups."
+assign_labels = "Advanced: how the final groups are read off."
+
+[nodes.svm_fit]
+C = "How hard the model tries to get every training row right. Higher follows the data more closely."
+kernel = "Shape of the boundary. `rbf` bends freely, `linear` is straight, `poly` is a curve of a given degree, `sigmoid` is S-shaped."
+degree = "Degree of the curve, used by the `poly` kernel."
+gamma = "How far each row's influence reaches. `scale` adapts to your data."
+coef0 = "Advanced: a constant used by the `poly` and `sigmoid` kernels."
+shrinking = "Advanced: a speed-up. Leave on."
+max_iter = "Most rounds of calculation. `-1` means no limit."
+epsilon = "Errors smaller than this are ignored, in the units of your target."
+
+[nodes.model_coeffs]
+include_intercept = "Add a row for the starting value (linear models)."
+sort_by_magnitude = "Put the most influential columns first."
+
+[nodes.model_scores]
+classification_metrics = "Scores for a model that predicts categories."
+regression_metrics = "Scores for a model that predicts numbers."
+average = "With three categories or more, how the per-category scores are combined. `macro` counts each category equally, `weighted` by its size, `micro` counts each row equally."
+
+[nodes.predict]
+keep_features = "Keep the original columns next to the prediction."
+probabilities = "Also add, for each category, how likely the model thinks it is."
+proba_prefix = "Start of the names of the probability columns."
+
+[nodes.residuals]
+standardized = "Also add the error divided by its typical size. Beyond 3 or below -3 is unusual."
+
+[nodes.structural_model]
+equations = "The equations, one per line. Easier to write in the [Structural Model tab](../panels/structural.md)."
+errors = "How the random part behaves. `normal`: independent, bell-shaped. `normal_correlated`: the equations' errors may move together. `student_t`: allows extreme values."
+
+[nodes.structural_map]
+mapping = "A row per symbol. Choose a column to make it data, or ‹parameter› to have it estimated. Blank uses the column of the same name if there is one, otherwise a parameter."
+
+[nodes.structural_estimate]
+method = "`mle`: the best-fitting values, no prior needed. `map_laplace`: a fast approximate Bayesian answer. `metropolis`, `ensemble`, `nuts`: full Bayesian sampling, of which `nuts` is the most efficient."
+priors = "What you believe about each parameter before seeing the data: a distribution, its numbers and optional limits. Blank means no opinion."
+optimizer = "How the best fit is searched for. `Nelder-Mead` is slower but copes with awkward models."
+n_starts = "Start from this many places and keep the best. Raise it if you doubt the result."
+chains = "How many independent samplers to run. At least 4, so they can be compared."
+walkers = "How many samplers move together. Use at least twice the number of parameters."
+draws = "How many values to keep for each chain. More gives smoother estimates."
+tune = "Warm-up steps, thrown away."
+thin = "Keep one value out of this many."
+target_accept = "Raise towards 0.95 if the status table reports divergences. Slower but safer."
+max_treedepth = "Advanced: longest path per step."
+stretch_a = "Advanced: size of the jumps."
+point_estimate = "Report the `mean` or the `median` of the sampled values."
+ci_level = "How sure the interval should be. `0.95` means 95%."
+seed = "Any number. The same number gives the same result."
+
+# ---------------------------------------------------------------- statistics
+
+[categories.statistics]
+alternative = "What you are looking for. `two-sided`: any difference. `less` or `greater`: a difference in that direction only, decided before looking at the data."
+group_column = "The column that says which group each row belongs to."
+column_a = "The first column."
+column_b = "The second column."
+forecast_periods = "How many steps ahead to predict, in the spacing of your data (months, days…)."
+seasonal = "Add a repeating pattern, such as a yearly cycle."
+seasonal_periods = "Length of the cycle in rows: 12 for monthly data with a yearly cycle, 7 for daily data with a weekly one."
+trend = "The built-in trend. `n`: none. `c`: a constant level. `t`: a straight slope. `ct`: both."
+n_components = "How many to keep. `0` keeps as many as possible."
+datetime_column = "The date column. Blank keeps the rows in their current order."
+
+[nodes.one_sample_test]
+test = "`t_test` compares the average; `wilcoxon` works on ranks and suits skewed data."
+popmean = "The value to compare with."
+
+[nodes.independent_samples_test]
+test = "Two groups: `t_test` (averages, similar spread), `welch_t` (averages, different spread), `mann_whitney`, `ranksums` and `brunner_munzel` (ranks, for skewed data), `ks_2samp` (the whole shape). Two or more groups: `anova` (averages), `kruskal` (ranks), `median_test` (medians)."
+
+[nodes.paired_test]
+test = "`t_test` compares the average difference; `wilcoxon` works on ranks and suits skewed data."
+
+[nodes.correlation_test]
+test = "`pearson`: straight-line link. `spearman` and `kendall`: any link that keeps rising or falling. `point_biserial`: a 0/1 column against a numeric one."
+
+[nodes.association_test]
+test = "`chi_square` is standard, `g_test` a close variant, `fisher_exact` is for small counts in a 2×2 table."
+yates_correction = "A caution applied to 2×2 tables. Leave on."
+
+[nodes.normality_test]
+test = "`shapiro` suits up to a few thousand rows; `dagostino_k2` and `jarque_bera` look at lopsidedness and tails; `anderson_darling` is strict about the tails; `ks_normal` is the least sensitive."
+
+[nodes.variance_test]
+test = "`levene` copes with skewed data; `bartlett` assumes bell-shaped data; `fligner` works on ranks."
+center = "What the spread is measured around. `median` is the safest."
+
+[nodes.resampling_test]
+test = "`permutation_mean_diff` compares two groups by shuffling the labels; `bootstrap_mean_ci` and `bootstrap_median_ci` give an interval around the average or the median."
+n_resamples = "How many times to redraw the data. More is slower and steadier."
+
+[nodes.multiple_testing]
+pvalue_column = "The column holding the p-values."
+method = "`fdr_bh` (the usual choice) and `fdr_by` limit the share of false discoveries. `bonferroni`, `holm` and `sidak` guard against even one. `combine_fisher` and `combine_stouffer` merge all the p-values into one."
+alpha = "The limit below which a result counts as significant."
+
+[nodes.timeseries_test]
+test = "`adf` and `kpss`: is the series stable over time? `ljung_box` and `durbin_watson`: do values depend on earlier ones? `granger`: does a second series help predict this one?"
+column_b = "The series that might help predict the first."
+max_lag = "How many steps back to look."
+adf_regression = "What is allowed under the test: `c` a level, `ct` a level and slope, `ctt` adds a curve, `n` nothing."
+kpss_regression = "Test for stability around a level (`c`) or around a slope (`ct`)."
+
+[nodes.regression]
+model = "`ols`: a number (ordinary regression). `logit` or `probit`: a yes/no outcome coded 0/1. `poisson`: counts. `rlm`: like `ols`, but resists extreme values."
+y_column = "The column to explain."
+x_columns = "The columns that might explain it."
+add_intercept = "Let the line start anywhere rather than at zero. Leave on."
+robust_se = "Correct the uncertainty when the spread of errors is uneven. `HC3` is a good choice for small samples."
+
+[nodes.pca]
+random_state = "Used only on very large tables. The same number gives the same result."
+
+[nodes.ica]
+algorithm = "Extract the signals all at once (`parallel`) or one by one (`deflation`)."
+fun = "Advanced: how independence is measured. `logcosh` suits most data."
+whiten = "Advanced: how the signals are scaled."
+
+[nodes.tsne]
+n_components = "Number of dimensions of the picture: 2, or 3."
+perplexity = "Roughly how many neighbours each point pays attention to, usually 5 to 50. Must be below the number of rows."
+learning_rate = "How fast points move. `auto` works for most data."
+metric = "How distance between two rows is measured."
+init = "Starting positions. `pca` gives steadier pictures."
+
+[nodes.arima]
+column = "The series to forecast, with rows already in time order."
+p = "How many previous values the model looks at."
+d = "How many times to take differences to remove a trend. Usually 0 or 1."
+q = "How many previous errors the model corrects for."
+P = "Like `p`, one cycle back."
+D = "Like `d`, one cycle back. `1` removes a repeating pattern."
+Q = "Like `q`, one cycle back."
+
+[nodes.auto_arima]
+column = "The series to forecast, with rows already in time order."
+max_p = "Largest `p` to try."
+max_d = "Largest `d` allowed."
+max_q = "Largest `q` to try."
+max_P = "Largest seasonal `P` to try."
+max_Q = "Largest seasonal `Q` to try."
+information_criterion = "How models are compared. `bic` prefers simpler ones than `aic`."
+
+[nodes.seasonal_decompose]
+column = "The series to split, with rows already in time order."
+method = "`stl` adapts when the pattern slowly changes; `classical` uses moving averages."
+period = "Length of the cycle in rows: 12 for monthly data with a yearly cycle, 7 for daily data with a weekly one."
+model = "`additive` when the pattern keeps the same size; `multiplicative` when it grows with the series."
+two_sided = "Average over the past and the future. Off uses the past only."
+extrapolate_trend = "Extend the trend at both ends using this many points. `0` leaves the ends blank."
+stl_seasonal = "How slowly the pattern may change: an odd number, 7 or more. Larger is steadier."
+stl_trend = "How smooth the trend is: an odd number above `period`. `0` chooses for you."
+robust = "Ignore extreme values when splitting."
+
+[nodes.var]
+method = "`var` for series that are stable over time; `vecm` for series that drift but stay tied together."
+variables = "The series to model together. Tick at least two."
+lags = "How many steps back each series looks. With `optimize_lag`, the most it may try."
+optimize_lag = "Try every number of steps up to `lags` and keep the best."
+ic = "How the number of steps is judged. `bic` prefers fewer than `aic`."
+trend = "The built-in trend. `n`: none. `c`: a constant level. `ct`: level and slope. `ctt`: adds a curve."
+deterministic = "Advanced: constants (`ci`, `co`) and slopes (`li`, `lo`), inside or outside the long-run relation. `n`: none."
+coint_rank = "How many long-run relations tie the series together."
+
+[nodes.var_test]
+test = "`granger_causality`: do some series help predict others? `instantaneous_causality`: do they move together in the same period? `normality`: are the errors bell-shaped? `whiteness`: is any pattern left in the errors?"
+causing = "The series that might do the influencing."
+caused = "The series that might be influenced."
+whiteness_lags = "How many steps back to look for a leftover pattern."
+adjusted = "Use the version suited to small samples."
+signif = "The limit below which the result counts as significant."
+
+# ---------------------------------------------------------------- loaders
+
+[nodes.csv_loader]
+sep = "The character between columns. Use `;` for many European files and `\\t` for tabs."
+encoding = "How letters are stored. Try `latin-1` if accents look wrong."
+decimal = "The decimal sign: `.` or, in much of Europe, `,`."
+
+[nodes.example_data]
+dataset = "Which dataset to load."
+
+[nodes.excel_loader]
+sheet = "Name of the sheet, or its number counting from 0."
+header_row = "Row holding the column names, counting from 0."
+
+[nodes.fixed_width_loader]
+widths = "Width of each column in characters, separated by commas. Blank guesses."
+
+[nodes.geopackage_loader]
+layer = "Which layer to read. Blank reads the first."
+
+[nodes.json_loader]
+orient = "How the file is laid out. Blank guesses. `records` is the usual list of objects."
+lines = "Turn on when each line of the file is a separate record."
+
+[nodes.stata_loader]
+convert_categoricals = "Use Stata's value labels (Male, Female) instead of the codes (1, 2)."
+
+[nodes.web_loader]
+url = "The web address of the data, starting with `https://`."
+format = "What kind of file the address gives. `auto` tells from the data itself."
+sep = "The character between columns of a CSV. Blank detects it."
+
+# ---------------------------------------------------------------- exporters
+
+[nodes.export_figure]
+filepath = "Where to save. The right extension is added if missing."
+format = "`png` and `jpeg` for the web and documents, `pdf` and `svg` stay sharp at any size, `tiff` and `eps` for some publishers, `webp` for light web images."
+dpi = "Sharpness of the image formats. 150 for screens, 300 for print."
+transparent = "No background colour."
+bbox_tight = "Trim the empty space around the chart."
+
+[nodes.export_geodata]
+filepath = "Where to save. The right extension is added if missing. A Shapefile creates several files that must stay together."
+format = "`geojson` opens almost anywhere, `gpkg` is the modern choice for QGIS, `geoparquet` and `geofeather` are compact, `shapefile` is the older standard."
+layer_name = "Name of the layer inside the file."
+
+[nodes.export_table]
+filepath = "Where to save. The right extension is added if missing."
+format = "`csv` opens anywhere, `xlsx` is Excel, `tsv` uses tabs, `json` is for websites, `parquet` and `feather` are compact and keep column types."
+include_index = "Also write the row labels as a first column."
+sheet_name = "Name of the Excel sheet."
+
+# ---------------------------------------------------------------- transformers
+
+[nodes.head]
+n = "How many rows to keep."
+
+[nodes.tail]
+n = "How many rows to keep."
+
+[nodes.sample]
+mode = "Draw a fixed number of rows (`count`) or a share of them (`fraction`)."
+n = "How many rows to draw."
+frac = "Share of the rows to draw. `0.1` is 10%."
+replace = "Allow the same row to be drawn more than once."
+
+[nodes.drop_na]
+columns = "Tick the columns to check. With none ticked, nothing is removed."
+how = "`any` removes a row when one of the ticked columns is empty; `all` only when they all are."
+
+[nodes.sort]
+columns = "Tick the columns to sort by. The first ticked counts most."
+ascending = "Smallest first. Off puts the largest first."
+na_position = "Put empty values at the end (`last`) or the start (`first`)."
+
+[nodes.reset_index]
+drop = "Throw the old row labels away. Turn off to keep them as a column."
+index_name = "Name of the column that receives the old labels."
+
+[nodes.row_filter]
+mode = "Choose rows by their place in the table (`position`) or by what a column contains (`value`)."
+position_op = "The comparison to make."
+position_value = "Row number to compare with, counting from 0."
+column = "The column to look at."
+value_op = "The comparison to make. The list adapts to the column: text columns offer tests such as contains."
+value = "The value to compare with."
+
+[nodes.column_filter]
+columns = "Tick the columns. With none ticked, the table passes through unchanged."
+mode = "`keep` keeps only the ticked columns; `drop` removes them."
+
+[nodes.dtype_filter]
+kinds = "Kinds of column to keep. `other` covers dates, yes/no and shapes."
+
+[nodes.change_type]
+target_type = "The new kind: `str` (text), `category`, `bool` (yes/no), `int` (whole number), `float` (decimal) or `datetime`. Only conversions that suit the column are listed."
+errors = "When a value cannot be converted: `raise` stops with an error, `coerce` leaves the cell empty."
+
+[nodes.fill_na]
+columns = "Tick the columns to fill. With none ticked, nothing changes."
+method = "What to put in the gaps. `forward fill` copies the value above and `backward fill` the one below; `mean` and `median` need a numeric column; `most frequent`, `zero` or your own `constant`."
+value = "The value to write in the gaps."
+
+[nodes.scaler]
+columns = "The numeric columns to rescale. Blank does them all."
+method = "`standard` centres on 0 with a typical spread of 1. `minmax` squeezes into a range. `maxabs` divides by the largest value, keeping zeros at zero."
+with_mean = "Centre on 0."
+with_std = "Bring the spread to 1."
+feature_range_min = "Bottom of the new range."
+feature_range_max = "Top of the new range."
+
+[nodes.one_hot_encode]
+columns = "Tick the columns to convert. With none ticked, every text column is converted."
+drop_first = "Leave out the first category, since the others imply it. Turn on before a linear regression."
+replace = "Remove the original columns. Off keeps both."
+
+[nodes.ordinal_encode]
+columns = "Tick the columns to convert. With none ticked, every text column is converted."
+replace = "Remove the original columns. Off adds new ones ending in `_ordinal`."
+
+[nodes.rename_categories]
+column = "The text or yes/no column whose values to rename."
+renames = "A table of the current values, each with a box for the new name. Blank keeps the old name; giving two values the same name merges them."
+
+[nodes.group_by]
+by = "The columns whose values define the groups. With none ticked, nothing changes."
+method = "How each group's values become one: their `sum`, `mean`, `count`, and so on."
+dropna = "Ignore rows whose group is missing."
+
+[nodes.aggregate]
+by = "The columns whose values define the groups. With none ticked, the whole table becomes one row."
+columns = "The columns to summarise. With none ticked, all the others."
+functions = "The summaries to compute. Each makes a column named like `price_mean`. `nunique` counts different values."
+
+[nodes.bin]
+column = "The numeric column to cut into ranges."
+output_name = "Name of the new column. Blank uses the old name followed by `_bin`."
+method = "`equal_width`: ranges of the same size. `quantile`: ranges holding the same number of rows. `explicit`: you choose the limits."
+bin_count = "How many ranges."
+cut_points = "The limits, separated by semicolons: `10; 20; 30` makes four ranges."
+output_type = "What the new column holds: the range itself (`category`), its number (`integer`), your own names (`string`), or yes/no for two ranges (`bool`)."
+labels = "Your names for the ranges, separated by commas, one per range."
+
+[nodes.concat]
+axis = "`rows` puts the second table under the first; `columns` puts it beside."
+join = "`outer` keeps every column; `inner` keeps only those in both tables."
+reset_index = "Renumber the rows from 0."
+
+[nodes.merge]
+on = "The columns that identify a row in both tables, such as a customer number. With none ticked, row labels are matched."
+how = "Which rows to keep. `inner`: found in both tables. `left`: all of the first. `right`: all of the second. `outer`: everything."
+suffix_left = "Added to the name of a first-table column when both tables have one with that name."
+suffix_right = "The same, for the second table."
+
+[nodes.pivot]
+index = "The columns that identify each row of the result."
+columns = "The column whose values become the new column names."
+values = "The column that fills the cells. Blank uses all the others."
+
+[nodes.pivot_table]
+index = "The columns that identify each row of the result."
+columns = "The columns whose values become the new column names."
+values = "The columns to summarise. Blank uses every numeric column."
+functions = "How values landing in the same cell are combined."
+fill_value = "What to write in empty cells. Blank leaves them empty."
+margins = "Add a row and a column of totals, named All."
+dropna = "Leave out columns that are completely empty."
+observed = "Show only combinations that exist in the data."
+
+[nodes.unpivot]
+id_vars = "Columns to repeat on every row, such as a name or a date."
+value_vars = "Columns to stack. Blank stacks all the others."
+var_name = "Name of the new column holding the old column names."
+value_name = "Name of the new column holding the values."
+
+[nodes.train_test_split]
+target_column = "The column you want to predict."
+test_size = "Share of the rows kept aside for testing. `0.2` is 20%."
+shuffle = "Mix the rows first. Turn off for data in time order."
+stratify = "Keep the same mix of categories in both parts. For category targets only."
+
+[nodes.covariance_matrix]
+columns = "The numeric columns to compare. Blank uses them all."
+normalize = "Give correlations, from -1 to 1, instead of covariances. Much easier to read."
+ddof = "Advanced: `1` treats the data as a sample, `0` as the whole population."
+
+[nodes.combine_datetime]
+mapping = "Say which column holds the year, the month, the day, and so on. Leave the others blank."
+datetime_format = "How the dates are written, when a single text column holds them. Blank guesses."
+display_format = "How dates are shown in tables and charts. The column stays a real date whatever you choose."
+last_of_period = "Use the last day of the period instead of the first: February 2020 becomes 2020-02-29."
+output_column = "Name of the new date column."
+replace = "Remove the columns the date was made from."
+
+[nodes.split_datetime]
+column = "The date column to split."
+mode = "`components` makes one number column per part; `string` makes one text column."
+parts = "The parts to extract. `dayofweek` counts from 0 for Monday."
+datetime_format = "How to write the date as text, e.g. `%B %Y` for March 2024."
+
+[nodes.resample_datetime]
+datetime_column = "The date column."
+rule = "The new spacing: `YS` year, `QS` quarter, `MS` month, `W` week, `D` day, `h` hour, `min` minute, `s` second. A number in front multiplies it, as in `15min`."
+last_of_period = "Label each period with its last day instead of its first."
+agg = "How rows falling in the same period are combined. `ohlc` gives first, highest, lowest and last."
+fill = "What to do with periods that have no rows: leave them empty (`none`), copy the previous (`ffill`) or next (`bfill`) value, draw a straight line between neighbours (`interpolate_linear`, `interpolate_time`), or take the `nearest`."
+
+[nodes.diff]
+columns = "The columns to compare with earlier rows. Blank does every numeric column."
+lags = "How many rows back to compare with. Several are allowed: `1, 7, 30`."
+first_value = "What to write in the first rows, which have nothing before them: empty (`nan`), `zero`, or the original value (`keep_original`)."
+replace = "Keep only the new columns."
+
+[nodes.custom_operation]
+code = "Python code. The table is called `df`; change it or assign a new one. `pd`, `np` and common maths functions are ready to use; `import` and opening files are not allowed."
+
+[nodes.dataframe_to_geo]
+source = "`xy`: two columns of coordinates. `wkt`: one column of shapes written as text."
+x_column = "The longitude, or x."
+y_column = "The latitude, or y."
+wkt_column = "The column holding the shapes as text."
+
+[nodes.geo_to_dataframe]
+geometry = "What becomes of the shapes: `drop` them, write them as text (`wkt`), or split points into two columns (`xy`)."
+wkt_column = "Name of the text column."
+x_column = "Name of the x column."
+y_column = "Name of the y column."
+
+[nodes.set_crs]
+allow_override = "Replace the label even when the layer already has one."
+
+[nodes.spatial_join]
+mode = "`exact` matches shapes that touch or contain each other; `nearest` finds the closest one."
+predicate = "The relation to look for. `intersects` (they touch or overlap) is the most forgiving."
+how = "Which rows to keep. `inner`: only matches. `left`: all of the first layer. `right`: all of the second."
+max_distance = "Ignore matches farther than this, in metres with `auto (UTM)`. `0` means no limit."
+distance_col = "Name of a new column for the distance. Blank does not add one."
+
+[nodes.spatial_filter]
+predicate = "The relation to look for. `disjoint` means they do not touch at all."
+bbox = "A rectangle as `left,bottom,right,top`, used when no `mask` is wired."
+negate = "Keep the shapes that do not match instead."
+
+[nodes.geo_clip]
+keep_geom_type = "Drop leftovers of another kind, such as a line where a polygon only touched the edge."
+
+[nodes.geo_overlay]
+how = "`intersection`: the shared area. `union`: everything, cut where layers overlap. `identity`: all of the first, cut by the second. `symmetric_difference`: areas in only one layer. `difference`: the first minus the second."
+keep_geom_type = "Keep only pieces of the same kind as the first layer."
+
+[nodes.geo_dissolve]
+by = "The columns whose values define what to merge. With none ticked, everything becomes one shape."
+aggfunc = "How the other columns are combined."
+as_index = "Keep the group as row labels rather than a column."
+
+[nodes.geo_explode]
+index_parts = "Add a `part` column numbering the pieces."
+
+[nodes.geo_buffer]
+distance = "How far to grow, in metres with `auto (UTM)`. A negative number shrinks."
+cap_style = "How the ends of lines look."
+join_style = "How corners look."
+segments = "Smoothness of the curves. Higher is rounder."
+single_sided = "Grow lines on one side only."
+dissolve = "Merge all the results into one shape."
+
+[nodes.geometry_op]
+operation = "`centroid`: the centre. `representative_point`: a point sure to be inside. `convex_hull` and `concave_hull`: a wrapper around the shape. `envelope`: its rectangle. `boundary` and `exterior_ring`: its outline. `simplify`: fewer corners. `make_valid`: repairs a broken shape."
+tolerance = "How much detail to remove, in the layer's units."
+preserve_topology = "Avoid producing broken shapes."
+ratio = "How closely to wrap. `0` hugs the shape; `1` is the convex hull."
+
+[nodes.geo_measures]
+area = "Add the area, in square metres with `auto (UTM)`."
+length = "Add the length, or the perimeter of a polygon."
+centroid_x = "Add the x of the centre."
+centroid_y = "Add the y of the centre."
+bounds = "Add the edges of the surrounding rectangle."
+geom_type = "Add the kind of shape (Point, Polygon…)."
+num_points = "Add how many corners each shape has."
+is_valid = "Add whether each shape is well formed."
+measure_crs = "The map system used for measuring. `auto (UTM)` picks a suitable one in metres."
+
+# ---------------------------------------------------------------- charts
+
+[categories.grapher]
+alpha = "See-through level: `1` is solid, `0` invisible. Lower it when points overlap."
+colormap = "The set of colours. See [colours](#colours)."
+color_by = "Give each value of this column its own colour."
+single_color = "The colour, when `color_by` is blank."
+mark_color = "The colour, when `color_by` is blank."
+line_color = "Colour of the line."
+line_width = "Thickness of the line."
+point_size = "Size of the points."
+variables = "The series to draw. With none ticked, all of them."
+ci_style = "How the uncertainty is drawn: a shaded `band`, dashed `lines`, an `errorbar` per point, or `none`."
+annotate = "Write the number in each cell."
+marker_shape = "Shape of the points."
+line_style = "Style of the line."
+bar_hatch = "Pattern inside the bars."
+shape_map = "Which series of shapes to hand out."
+gridsize = "How many hexagons across. More shows finer detail."
+levels = "How many contour steps."
+fill = "Colour between the contour lines."
+show_points = "Also draw the individual points."
+show_marginals = "Add a small distribution along the top and right edges."
+marginal_kind = "How those distributions are drawn."
+show_axes = "Show the coordinates around the map."
+equal_aspect = "Keep the map's proportions. Leave on."
+x_tick_freq = "Spacing of the dates written on the axis. Changes the labels, not the data."
+max_lag = "How many steps back to show."
+show_chance_level = "Draw the line a random guess would give."
+show_reference_line = "Draw the line a perfect result would follow."
+decimals = "How many decimals to show."
+
+[nodes.matplotlib_plot]
+x = "The column along the bottom."
+y = "The column up the side."
+kind = "`scatter` draws points, `line` joins them, `bar` draws bars."
+bar_mode = "Place coloured bars side by side (`dodge`), on top of each other (`stack`) or overlapping (`layer`)."
+bar_error = "Draw the average of each category, with an error bar: `sem` (standard error), `std` (spread), `ci_95` or `ci_99` (confidence interval)."
+line_fill = "Fill the area under the line."
+line_stack = "Pile the coloured lines on top of each other."
+shape_by = "Give each value of this column its own point shape, line style or bar pattern."
+size_by = "Make marks larger or thicker according to this column."
+size_min = "Point size for the smallest value."
+size_max = "Point size for the largest value."
+width_min = "Line thickness for the smallest value."
+width_max = "Line thickness for the largest value."
+alpha_by = "Make marks more or less see-through according to this column."
+alpha_min = "Opacity for the smallest value."
+alpha_max = "Opacity for the largest value."
+
+[nodes.regression_plot]
+x = "The column along the bottom."
+y = "The numeric column up the side."
+method = "`lowess` follows the data's curve; `linear` draws a straight line."
+frac = "Share of the data each part of the curve looks at. Higher is smoother."
+n_boot = "How many redraws are used to find the uncertainty band. More is slower."
+color_by = "Draw one curve per value of this column, each in its own colour."
+shape_by = "Draw one curve per value of this column, each with its own line style."
+point_alpha = "See-through level of the points."
+
+[nodes.box_plot]
+category_column = "The column that defines the groups."
+value_column = "The numeric column to compare."
+kind = "`box` shows the median and quarters, `violin` the full shape, `boxen` more detail for large data, `swarm` every point."
+orientation = "Upright or lying boxes."
+swarm_max_points = "Above this many rows, a random part is drawn and the chart says so."
+show_outliers = "Show unusually far points one by one."
+box_stat = "What the box covers: the middle half of the data (`iqr`), the average plus or minus the spread (`std_dev`), or the uncertainty of the average (`ci`)."
+std_k = "How many standard deviations the box covers."
+
+[nodes.histogram_plot]
+value_column = "The numeric column to show."
+mode = "Bars (`histogram`), a smooth curve (`kde`) or `both`."
+bins = "How many bars. Try a few values: too few hides the shape, too many makes it noisy."
+stat = "What bar heights mean: the number of rows (`count`), the share of rows (`probability`), or a scale where total area is 1 (`density`)."
+multiple = "Overlap the groups (`layer`), pile them up (`stack`) or place them side by side (`dodge`)."
+
+[nodes.heatmap_plot]
+x_column = "The text column across the top."
+y_column = "The text column down the side."
+statistic = "What each cell shows: how many rows (`count`), their share of the row or column (`row_percent`, `column_percent`), a summary of a number (`aggregate`), or how far from chance the combination is (`association`)."
+value_column = "The number to summarise."
+aggregate = "How to summarise it."
+
+[nodes.pie_chart]
+column = "The text column to count."
+style = "A `pie`, a `doughnut`, or a grid of squares (`tile`), which is easier to compare by eye."
+top_n = "Show only the largest categories and group the rest as other. `0` shows them all."
+show_percent = "Write the percentages."
+doughnut_width = "Thickness of the ring."
+tile_columns = "How many squares per row."
+
+[nodes.heatmap_1d]
+label_column = "A column whose values label the cells. Used when the strip is a single row."
+orientation = "Lay the strip across or down."
+columns_per_row = "Wrap into rows of this many cells: `7` turns days into a calendar. `0` keeps one strip."
+show_colorbar = "Show the colour scale."
+show_values = "Write the number in each cell."
+
+[nodes.density_2d]
+x = "The numeric column along the bottom."
+y = "The numeric column up the side."
+kind = "Smooth `contour` lines, or `hexbin` hexagons, better with many rows."
+color_by = "Draw one set of contours per value of this column."
+
+[nodes.autocorrelogram]
+column = "The series, with rows already in time order."
+show_acf = "Show the overall link with earlier values (ACF)."
+show_pacf = "Show the direct link only (PACF)."
+show_ci = "Shade the zone where a bar is too small to mean anything."
+pacf_method = "Advanced: how the PACF is calculated."
+
+[nodes.table_viewer]
+max_rows = "Most rows to show. The picture says when some are left out."
+max_cols = "Most columns to show."
+show_index = "Show the row labels."
+font_size = "Size of the text."
+style = "`shaded`: coloured header and alternating rows. `three_line`: the style of scientific journals. `grid`: every border. `striped`: alternating rows. `minimal`: a line under the header."
+header_color = "Colour of the header."
+row_height = "Height of the rows."
+padding = "Empty margin around the table."
+
+[nodes.time_series_plot]
+x_column = "The date column."
+y_column = "The numeric column to follow."
+mark = "How values are drawn."
+color_by = "Draw one series per value of this column, each in its own colour."
+style_by = "Draw one series per value of this column, each with its own style. With `color_by`, use the same column."
+multiple = "Overlap the series (`layer`), pile them up (`stack`) or place bars side by side (`dodge`)."
+
+[nodes.multivariate_timeseries_plot]
+datetime_column = "The date column."
+variables = "The series to draw."
+layout = "All on one chart (`overlay`) or one panel each (`grid`)."
+normalize = "Put every series on the same scale, to compare shapes rather than sizes."
+mark_color = "Colour of the lines."
+
+[nodes.forecast_plot]
+history_window = "How many past points to show. `0` shows them all."
+history_color = "Colour of the past."
+forecast_color = "Colour of the forecast."
+confidence_level = "How sure the interval should be. For ARIMA models, set it on the model node instead."
+
+[nodes.irf_plot]
+periods = "How many steps to follow after the shock."
+orthogonalized = "Separate shocks that tend to happen together. Leave on for most uses."
+cumulative = "Add the effects up over time."
+responses = "The series that react, one row each. With none ticked, all."
+shocks = "The series that are shaken, one column each. With none ticked, all."
+
+[nodes.var_acorr_plot]
+confidence_level = "Level of the band inside which bars mean nothing."
+
+[nodes.confusion_matrix_plot]
+normalize = "Show counts (`none`) or shares: of each real category (`true`), of each predicted one (`pred`), or of everything (`all`)."
+colorbar = "Show the colour scale."
+
+[nodes.roc_curve_plot]
+line_color = "Colour of the curve, with two categories."
+colormap = "Colours of the curves, with three categories or more."
+
+[nodes.precision_recall_plot]
+line_color = "Colour of the curve, with two categories."
+colormap = "Colours of the curves, with three categories or more."
+
+[nodes.det_curve_plot]
+line_color = "Colour of the curve, with two categories."
+colormap = "Colours of the curves, with three categories or more."
+
+[nodes.calibration_curve_plot]
+n_bins = "How many points on the curve. Use fewer with little data."
+strategy = "Cut the probabilities into equal ranges (`uniform`) or into groups of equal size (`quantile`)."
+
+[nodes.learning_curve_plot]
+cv = "How many ways the data is split to check each score."
+n_points = "How many training sizes to try."
+scoring = "The score to use, by its scikit-learn name, such as `accuracy` or `r2`. Blank uses the model's own."
+shade_std = "Show the spread as a band. Off shows error bars."
+train_color = "Colour of the training score."
+test_color = "Colour of the validation score."
+
+[nodes.qq_plot]
+standardize = "Put the errors on a common scale first."
+point_color = "Colour of the points."
+
+[nodes.pca_scree_plot]
+show_cumulative = "Add a line showing the running total."
+show_kaiser_line = "Draw a common cut-off: components above it carry more than one original column's worth."
+bar_color = "Colour of the bars."
+line_color = "Colour of the running total."
+
+[nodes.pca_corr_circle]
+x_component = "The component along the bottom."
+y_component = "The component up the side."
+show_circle = "Draw the circle no arrow can leave."
+arrow_color = "Colour of the arrows."
+label_font_size = "Size of the names on the arrows."
+
+[nodes.geo_plot]
+classification = "How a number becomes colours: a smooth scale (`continuous`), groups of equal size (`quantiles`), equal steps (`equal_interval`), natural gaps (`natural_breaks`) or distance from the average (`std_mean`)."
+classes = "How many colour groups. Not used by `continuous`."
+missing_color = "Colour of areas with no data."
+edge_color = "Colour of the borders."
+line_width = "Thickness of the borders."
+size_by = "Make points larger according to this column."
+markersize = "Size of the points."
+size_min = "Point size for the smallest value."
+size_max = "Point size for the largest value."
+legend = "Show the legend or the colour scale."
+legend_label = "Text beside the legend."
+overlay_fill = "Fill the second layer. Off draws only its outline."
+overlay_color = "Colour of the second layer."
+overlay_line_width = "Thickness of the second layer's lines."
+
+[nodes.geo_density]
+kind = "`hexbin` counts points in hexagons; `kde` draws a smooth surface."
+bandwidth = "Smoothness. `0` chooses for you."
+boundary_color = "Colour of the outline layer."
+boundary_line_width = "Thickness of the outline layer."

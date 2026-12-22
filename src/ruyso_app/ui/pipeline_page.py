@@ -3,11 +3,14 @@ The Pipeline tab: the node-graph canvas with an empty-state hint, a
 run log docked beneath it (resizable), and the Options panel on the
 right (resizable).
 
-The bottom strip is two tabs, **Log** and **Problems**: they answer
-"what happened" and "what went wrong", and a failure is far easier to
-find in a list of its own than in the log's scroll. The Problems tab
-carries its own count, so the strip says how many there are without
-being brought to the front.
+The bottom strip is four tabs, **Log**, **Problems**, **Figures** and
+**Documentation**: the first two answer "what happened" and "what went
+wrong", and a failure is far easier to find in a list of its own than
+in the log's scroll. The Problems tab carries its own count, so the
+strip says how many there are without being brought to the front.
+Figures steps through the run's plots, RStudio-style
+(``ui.figures_panel``); Documentation is the user booklet, open at the
+selected node (``ui.help_panel``).
 
 This is the only tab that owns a canvas and a run log; the Table tab
 has neither, and the Dashboard tab has its own free-form canvas. Each
@@ -15,9 +18,8 @@ tab being a self-contained widget (rather than window-global docks) is
 what lets the run log and Options panel appear on some tabs and not
 others with no show/hide bookkeeping.
 
-Figures are not shown here anymore: each grapher / figure node carries
-its own floating on-canvas preview (``ui.node_preview``), opened full
-size in its own window on click.
+Each grapher / figure node also carries its own on-canvas preview
+(``ui.node_preview``), opened full size in its own window on click.
 """
 
 from __future__ import annotations
@@ -34,6 +36,8 @@ from PySide6.QtCore import Qt
 from ruyso_app.ui.canvas import PipelineCanvas
 from ruyso_app.ui.canvas_overlay import EmptyCanvasHint
 from ruyso_app.ui.error_panel import ProblemsPanel
+from ruyso_app.ui.figures_panel import FiguresPanel
+from ruyso_app.ui.help_panel import HelpPanel
 from ruyso_app.ui.options_panel import OptionsPanel
 
 
@@ -58,6 +62,10 @@ class PipelinePage(QWidget):
         self.bottom_tabs.addTab(self.log, "Log")
         self._problems_index = self.bottom_tabs.addTab(self.problems, "Problems")
         self.problems.count_changed.connect(self._on_problem_count_changed)
+        self.figures = FiguresPanel(self)
+        self._figures_index = self.bottom_tabs.addTab(self.figures, "Figures")
+        self.help = HelpPanel(self)
+        self._help_index = self.bottom_tabs.addTab(self.help, "Documentation")
 
         self.empty_hint = EmptyCanvasHint(canvas.graph.viewer(), canvas.graph)
 
@@ -110,6 +118,20 @@ class PipelinePage(QWidget):
         """Bring the Problems list to the front of the bottom strip."""
         self.bottom_tabs.setCurrentIndex(self._problems_index)
 
+    def show_help(self) -> None:
+        """Bring the Documentation to the front, even with the strip hidden."""
+        self._show_tab(self._help_index)
+
+    def show_figures(self) -> None:
+        """Bring the Figures to the front, even with the strip hidden."""
+        self._show_tab(self._figures_index)
+
+    def _show_tab(self, index: int) -> None:
+        self.bottom_tabs.setVisible(True)
+        if self._vertical.sizes()[1] == 0:
+            self._vertical.setSizes([680, 160])
+        self.bottom_tabs.setCurrentIndex(index)
+
     # -- preferences ----------------------------------------------------------
 
     def apply_preferences(self) -> None:
@@ -128,3 +150,5 @@ class PipelinePage(QWidget):
         """Propagate a theme change to the canvas and the Options panel."""
         self.canvas.apply_theme()
         self.options_panel.apply_theme()
+        self.figures.apply_theme()
+        self.help.apply_theme()

@@ -316,7 +316,11 @@ def _classification_scores(
 
     classes = list(getattr(model, "classes_", np.unique(y_true)))
     binary = len(classes) == 2
-    avg = "binary" if binary else average
+    # The positive class is the last one, as for roc_auc below. sklearn's
+    # own default is the *value* 1, which a text target does not have.
+    prf = {"average": average, "zero_division": 0}
+    if binary:
+        prf |= {"average": "binary", "pos_label": classes[1]}
 
     out: dict[str, float] = {}
     for metric in chosen:
@@ -326,11 +330,11 @@ def _classification_scores(
             elif metric == "balanced_accuracy":
                 value = skm.balanced_accuracy_score(y_true, y_pred)
             elif metric == "precision":
-                value = skm.precision_score(y_true, y_pred, average=avg, zero_division=0)
+                value = skm.precision_score(y_true, y_pred, **prf)
             elif metric == "recall":
-                value = skm.recall_score(y_true, y_pred, average=avg, zero_division=0)
+                value = skm.recall_score(y_true, y_pred, **prf)
             elif metric == "f1":
-                value = skm.f1_score(y_true, y_pred, average=avg, zero_division=0)
+                value = skm.f1_score(y_true, y_pred, **prf)
             elif metric == "matthews_corrcoef":
                 value = skm.matthews_corrcoef(y_true, y_pred)
             elif metric == "cohen_kappa":

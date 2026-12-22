@@ -803,8 +803,9 @@ class SklearnClusterFitNode(SklearnFitNode):
 
     The fitted estimator is also exposed on a secondary ``model``
     output. Its usefulness varies: KMeans / MiniBatchKMeans /
-    GaussianMixture can ``predict`` new rows and carry
-    ``cluster_centers_`` / ``means_``; DBSCAN, HDBSCAN, agglomerative
+    GaussianMixture can ``predict`` new rows -- with ``standardize`` on,
+    ``model`` is a Pipeline carrying the scaler, so new rows are scaled
+    like the ones it was fitted on; DBSCAN, HDBSCAN, agglomerative
     and spectral are transductive -- their ``model`` only really holds
     ``labels_`` (already in the output ``df``) and, for agglomerative,
     the merge tree ``children_``.
@@ -819,6 +820,7 @@ class SklearnClusterFitNode(SklearnFitNode):
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
         import numpy as np
+        from sklearn.pipeline import make_pipeline
         from sklearn.preprocessing import StandardScaler
 
         p = self.params
@@ -835,21 +837,26 @@ class SklearnClusterFitNode(SklearnFitNode):
                 f"numeric values."
             )
         fit_X = X[complete]
-        if getattr(p, "standardize", True):
-            fit_X = StandardScaler().fit_transform(fit_X)
+        if all(isinstance(c, str) for c in numeric.columns):
+            # Named columns let ``predict`` pick them out of a wider table
+            # (sklearn refuses names that are not all strings).
+            fit_X = numeric.astype("float64")[complete]
 
-        estimator = self._make_estimator()
-        estimator.fit(fit_X)
+        estimator = model = self._make_estimator()
+        if getattr(p, "standardize", True):
+            model = make_pipeline(StandardScaler(), estimator)
+        model.fit(fit_X)
         labels = getattr(estimator, "labels_", None)
         if labels is None:  # GaussianMixture keeps no labels_ -- ask it
-            labels = estimator.predict(fit_X)
+            labels = model.predict(fit_X)
 
         full_labels = np.full(len(df), -1, dtype="int64")
         full_labels[np.flatnonzero(complete)] = np.asarray(labels, dtype="int64")
 
         out = df.copy()
         out[p.cluster_column or "cluster"] = full_labels
-        return {"df": out, "model": estimator}
+        # Without ``predict``, all a model holds is its own labels_ / children_.
+        return {"df": out, "model": model if hasattr(estimator, "predict") else estimator}
 
 
 class KMeansFitParams(ClusterParams):

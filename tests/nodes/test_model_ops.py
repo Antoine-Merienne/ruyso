@@ -250,3 +250,46 @@ def test_optim_scores_returns_the_trials_table():
 def test_optim_scores_requires_an_actual_optim_run():
     with pytest.raises(ValueError, match="optimize"):
         OptimScores(params=OptimScoresParams()).run(optim=None)
+
+
+def test_model_scores_precision_recall_f1_work_on_two_text_categories():
+    # Regression bug: sklearn's default positive class is the value 1, which
+    # a text target does not have, so all three came out blank.
+    from sklearn.metrics import f1_score
+
+    split = _split(_frame())
+    names = {value: f"class {value}" for value in set(split["y_train"])}
+    y_train, y_test = split["y_train"].map(names), split["y_test"].map(names)
+    model = _clf({**split, "y_train": y_train})
+    out = ModelScores(
+        params=ModelScoresParams(classification_metrics=["precision", "recall", "f1"])
+    ).run(model=model, X=split["X_test"], y=y_test)["df"].set_index("metric")["value"]
+    assert not out.isna().any()
+    expected = f1_score(
+        y_test, model.predict(split["X_test"]), pos_label=model.classes_[1]
+    )
+    assert out["f1"] == expected
+
+
+@pytest.mark.parametrize("standardize", [True, False])
+@pytest.mark.parametrize("node_type", ["kmeans_fit", "minibatch_kmeans_fit", "gaussian_mixture_fit"])
+def test_predict_puts_rows_in_the_group_the_clustering_gave_them(node_type, standardize):
+    # Regression bug: the model was fitted on standardised columns but handed
+    # out without the scaler, so predict compared raw values to scaled centres.
+    import numpy as np
+    import ruyso_app.nodes
+    from ruyso_app.core.registry import NodeRegistry
+
+    NodeRegistry.discover_package(ruyso_app.nodes)
+    rng = np.random.default_rng(0)
+    df = pd.DataFrame({
+        "label": ["a"] * 30 + ["b"] * 30,  # text, to be skipped by predict
+        "big": np.r_[rng.normal(1000, 50, 30), rng.normal(5000, 50, 30)],
+        "small": np.r_[rng.normal(0, 0.1, 30), rng.normal(1, 0.1, 30)],
+    })
+    cls = NodeRegistry.get(node_type)
+    size = "n_components" if "mixture" in node_type else "n_clusters"
+    fitted = cls(cls.params_schema(**{size: 2, "standardize": standardize})).run(df=df)
+    out = Predict(params=PredictParams()).run(df=fitted["df"], model=fitted["model"])["df"]
+    assert out["cluster"].nunique() == 2
+    assert (out["prediction"] == out["cluster"]).all()

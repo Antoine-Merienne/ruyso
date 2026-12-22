@@ -1,0 +1,108 @@
+{
+  "nodes": [
+    {
+      "id": "Households",
+      "node_type": "example_data",
+      "params": {
+        "dataset": "statsmodels/engel"
+      }
+    },
+    {
+      "id": "Equation",
+      "node_type": "structural_model",
+      "params": {
+        "equations": "log(food) = a + b*log(income) + e"
+      }
+    },
+    {
+      "id": "Map",
+      "node_type": "structural_map",
+      "params": {
+        "mapping": "{\"food\": \"foodexp\", \"income\": \"income\"}"
+      }
+    },
+    {
+      "id": "Estimate",
+      "node_type": "structural_estimate",
+      "params": {
+        "method": "mle"
+      }
+    },
+    {
+      "id": "Result table",
+      "node_type": "table_viewer",
+      "params": {
+        "decimals": 3,
+        "style": "three_line",
+        "title": "Income elasticity of food"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "Households",
+      "source_port": "df",
+      "target_node": "Map",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Equation",
+      "source_port": "model",
+      "target_node": "Map",
+      "target_port": "model"
+    },
+    {
+      "source_node": "Households",
+      "source_port": "df",
+      "target_node": "Estimate",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Map",
+      "source_port": "model",
+      "target_node": "Estimate",
+      "target_port": "model"
+    },
+    {
+      "source_node": "Estimate",
+      "source_port": "params",
+      "target_node": "Result table",
+      "target_port": "df"
+    }
+  ],
+  "canvas": {
+    "version": 1,
+    "nodes": {
+      "Households": {
+        "pos": [
+          0,
+          0
+        ]
+      },
+      "Equation": {
+        "pos": [
+          0,
+          200
+        ]
+      },
+      "Map": {
+        "pos": [
+          320,
+          60
+        ]
+      },
+      "Estimate": {
+        "pos": [
+          640,
+          0
+        ]
+      },
+      "Result table": {
+        "pos": [
+          960,
+          0
+        ]
+      }
+    }
+  }
+}

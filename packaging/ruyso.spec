@@ -64,6 +64,14 @@ datas = collect_data_files(
 )
 # NodeGraphQt has no PyInstaller hook and ships one icon its widgets load.
 datas += collect_data_files("NodeGraphQt")
+# The user booklet, which the Help panel reads (ui/help_panel.py): the
+# pages and their pictures, where a wheel puts them (setup.py).
+DOCS = PROJECT_ROOT / "Documentation"
+datas += [
+    (str(page), str(Path("ruyso_app/docs") / page.parent.relative_to(DOCS)))
+    for page in DOCS.rglob("*")
+    if page.suffix in {".md", ".png"}
+]
 # statsmodels' hook collects its code but not the CSVs its example
 # datasets read (example_data's "statsmodels/..." entries).
 datas += collect_data_files("statsmodels.datasets", includes=["**/*.csv"], excludes=["**/tests/**"])

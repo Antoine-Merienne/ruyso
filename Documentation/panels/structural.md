@@ -1,24 +1,30 @@
 # The Structural Model tab
 
-The Structural Model tab is where a `structural_model` node's equations
-are written ([node reference](../nodes/model.md#structural-models)).
+Write your own equations here, for the [structural model nodes](../nodes/model.md#writing-your-own-equations). New to this? Start with [the tutorial](../guide/tutorials/8-structural-model.md).
 
-It appears in the tab band as soon as the canvas holds a
-`structural_model` node, and goes away when the last one is deleted.
-Creating the node switches to the tab; opening a pipeline that contains
-one does not.
+![The Structural Model tab](../images/screens/structural.png)
 
-- **Model**: which `structural_model` node is being edited, when there
-  are several.
-- **Editor**: one equation per line. Text is written to the node after a
-  short pause in typing, or when the editor loses focus. It is an
-  ordinary node parameter, so it is saved with the pipeline and Edit ▸
-  Undo reverts it. The node's `equations` box in the Options panel
-  edits the same text.
-- **Status line**: the equation and symbol counts, or the first problem
-  found with its line number (e.g. "line 2: the error term e must be
-  added, not multiplied…").
-- **Preview**: the equations typeset as maths, lags written `x_{t-1}`.
-- **Symbols**: every name, the equations it appears in, and whether it
-  is lagged or an error term. Whether a symbol is data or a parameter is
-  decided in the `structural_map` node.
+The tab appears when you add a `structural_model` node, and goes away when you delete the last one.
+
+| Part | What it does |
+|---|---|
+| **Model** | chooses which equations you are editing, if you have several such nodes |
+| **Editor** (left) | one equation per line |
+| **Line at the bottom** | counts your equations, or tells you what is wrong and on which line |
+| **Preview** (top right) | your equations, written as maths |
+| **Symbols** (bottom right) | every name you used, and the equations it appears in |
+
+## Write an equation
+
+```
+log(food) = a + b*log(income) + e
+```
+
+- **End with an error term**, named `e`, `e1`, `e_x`, `eps…` or `u…`. Add it; never multiply by it.
+- **Powers:** `x^2`. **Functions:** `exp`, `log`, `sqrt`, `abs`, `sin`, `cos`, `tanh`.
+- **The past:** `lag(x, 1)` is the previous value of `x`.
+- **Comments:** anything after `#` is ignored.
+
+You do not say here which names are columns and which are unknowns. You do that next, in the [`structural_map`](../nodes/model.md#structural_map) node.
+
+Your text is saved with the pipeline, and **Edit ▸ Undo** works on it.

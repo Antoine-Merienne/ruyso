@@ -1,0 +1,87 @@
+{
+  "nodes": [
+    {
+      "id": "Cities",
+      "node_type": "csv_loader",
+      "params": {
+        "filepath": "examples/tutorials/cities.csv"
+      }
+    },
+    {
+      "id": "Make points",
+      "node_type": "dataframe_to_geo",
+      "params": {
+        "source": "xy",
+        "x_column": "longitude",
+        "y_column": "latitude"
+      }
+    },
+    {
+      "id": "Metric map",
+      "node_type": "reproject",
+      "params": {
+        "crs": "EPSG:2154"
+      }
+    },
+    {
+      "id": "Bubble map",
+      "node_type": "geo_plot",
+      "params": {
+        "size_by": "population_thousands",
+        "color_by": "population_thousands",
+        "size_min": 20,
+        "size_max": 600,
+        "title": "Largest French cities"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "Cities",
+      "source_port": "df",
+      "target_node": "Make points",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Make points",
+      "source_port": "gdf",
+      "target_node": "Metric map",
+      "target_port": "gdf"
+    },
+    {
+      "source_node": "Metric map",
+      "source_port": "gdf",
+      "target_node": "Bubble map",
+      "target_port": "gdf"
+    }
+  ],
+  "canvas": {
+    "version": 1,
+    "nodes": {
+      "Cities": {
+        "pos": [
+          0,
+          0
+        ]
+      },
+      "Make points": {
+        "pos": [
+          300,
+          0
+        ]
+      },
+      "Metric map": {
+        "pos": [
+          600,
+          0
+        ]
+      },
+      "Bubble map": {
+        "pos": [
+          900,
+          -60
+        ]
+      }
+    }
+  }
+}

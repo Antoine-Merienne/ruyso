@@ -1378,3 +1378,53 @@ def test_save_as_can_write_a_python_script(qapp, monkeypatch, tmp_path):
     assert window._pipeline_path is None
     window.close()
 
+
+
+def test_export_dialogs_open_in_the_preferred_folder(qapp, monkeypatch, tmp_path):
+    from PySide6.QtWidgets import QFileDialog, QLineEdit
+
+    from ruyso_app.engine import settings
+
+    opened = []
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName", lambda _w, _t, start, *_a: opened.append(start) or ("", "")
+    )
+    window = MainWindow()
+    node = window._graph.create_node(qt_type_for("export_figure"))
+    settings.set("export.folder", str(tmp_path))
+    try:
+        for typed in ("", "plot.png", "/elsewhere/plot.png"):
+            window._options._browse_for_path(node, QLineEdit(typed))
+        window._on_export_dashboard()
+        settings.set("export.folder", "")
+        window._pipeline_path = str(tmp_path / "work" / "p.json")
+        window._options._browse_for_path(node, QLineEdit(""))
+    finally:
+        settings.reset(["export.folder"])
+        window.close()
+    assert opened == [
+        str(tmp_path), str(tmp_path / "plot.png"), "/elsewhere/plot.png",
+        str(tmp_path), str(tmp_path / "work"),
+    ]
+
+
+def test_dashboard_export_uses_the_preferred_resolution(qapp, monkeypatch, tmp_path):
+    from PySide6.QtGui import QImage
+    from PySide6.QtWidgets import QFileDialog
+
+    from ruyso_app.engine import settings
+
+    path = tmp_path / "board.png"
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_a, **_k: (str(path), ""))
+    window = MainWindow()
+    window._dashboard_page.add_text_item(is_title=True)
+    widths = []
+    try:
+        for dpi in (100, 300):
+            settings.set("dashboard.export_dpi", dpi)
+            window._on_export_dashboard()
+            widths.append(QImage(str(path)).width())
+    finally:
+        settings.reset(["dashboard.export_dpi"])
+        window.close()
+    assert widths[1] > 2.5 * widths[0] > 0

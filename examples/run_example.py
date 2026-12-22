@@ -30,11 +30,13 @@ def main(graph_path: str) -> None:
     graph.validate()
 
     scheduler = PipelineScheduler()
-    outputs = scheduler.run(graph)
+    outputs, errors = scheduler.run(graph)
 
     for node_id, node_outputs in outputs.items():
         for port_name, value in node_outputs.items():
             print(f"[{node_id}] {port_name} = {_short_repr(value)}")
+    for node_id, error in errors.items():
+        print(f"[{node_id}] ERROR: {error}")
 
 
 def _short_repr(value) -> str:

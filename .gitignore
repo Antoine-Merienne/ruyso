@@ -113,6 +113,7 @@ handover.md
 # cache/
 # The small inputs the example pipelines read.
 !examples/*.csv
+!examples/tutorials/*.csv
 # Large datasets (GitHub rejects files > 100 MB)
 examples/communes_france.geojson
 examples/communes_france.parquet

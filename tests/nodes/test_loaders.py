@@ -195,7 +195,7 @@ def test_csv_loader_leaves_a_date_looking_column_as_text_by_default(tmp_path, fr
 
 def test_only_the_text_loaders_offer_date_parsing():
     for node_type, cls in NodeRegistry.all().items():
-        if cls.category != "loading" or node_type == "example_data":
+        if cls.category != "loading" or node_type in ("example_data", "web_loader"):
             continue
         fields = cls.params_schema.model_fields
         assert "filepath" in fields

@@ -762,11 +762,11 @@ class NodePreviewOverlay(QObject):
         if kind == "chevron":
             self.toggle_collapsed(node_id)
         else:
-            self._open_window(node_id)
+            self.open_window(node_id)
 
     # -- window ----------------------------------------------------------
 
-    def _open_window(self, node_id: str) -> None:
+    def open_window(self, node_id: str) -> None:
         """Raise this node's figure window, creating it the first time."""
         # Selection first: a click on a figure is a click on its plot.
         self.node_activated.emit(node_id)

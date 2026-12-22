@@ -1,5 +1,6 @@
 """
-Data-loading nodes: read a file from disk into a pandas DataFrame that
+Data-loading nodes: read a file from disk -- or from a web address,
+through a saved copy (``core/web.py``) -- into a pandas DataFrame that
 downstream nodes can consume.
 
 Each concrete format from the pandas I/O toolkit that fits a
@@ -29,7 +30,7 @@ from typing import Any, Literal
 import pandas as pd
 from pydantic import Field
 
-from ruyso_app.core import dtformat
+from ruyso_app.core import dtformat, web
 from ruyso_app.core.node import Node, NodeParams
 from ruyso_app.core.params import suggestions_field, visible_field
 from ruyso_app.core.port import Port
@@ -42,8 +43,17 @@ class LoaderParams(NodeParams):
     filepath: str
 
     def source_paths(self) -> tuple[str, ...]:
-        """The file being loaded -- see ``NodeParams.source_paths``."""
+        """The file being loaded -- see ``NodeParams.source_paths``.
+
+        For a web address, its saved copy: downloading it again is then
+        what tells the engine the data may have changed."""
+        if web.is_url(self.filepath):
+            return (str(web.copy_path(self.filepath)),)
         return (self.filepath,) if self.filepath else ()
+
+    def local_path(self) -> str:
+        """The file to read: ``filepath``, or a web address's saved copy."""
+        return web.local_path(self.filepath)
 
 
 # --------------------------------------------------------------------------
@@ -142,7 +152,7 @@ def _read_csv_arrow(params: Any) -> Any:
     convert_options = pacsv.ConvertOptions(strings_can_be_null=True)
     try:
         with pacsv.open_csv(
-            params.filepath,
+            params.local_path(),
             parse_options=parse_options,
             convert_options=convert_options,
         ) as reader:
@@ -162,7 +172,7 @@ def _read_csv_arrow(params: Any) -> Any:
                 strings_can_be_null=True, column_types=forced
             )
         table = pacsv.read_csv(
-            params.filepath,
+            params.local_path(),
             parse_options=parse_options,
             convert_options=convert_options,
         )
@@ -189,7 +199,7 @@ class CSVLoader(Node):
         df = _read_csv_arrow(self.params)
         if df is None:
             df = pd.read_csv(
-                self.params.filepath,
+                self.params.local_path(),
                 sep=self.params.sep,
                 encoding=self.params.encoding or "utf-8",
                 decimal=self.params.decimal or ".",
@@ -224,7 +234,7 @@ class FixedWidthLoader(Node):
         widths = None
         if self.params.widths:
             widths = [int(w.strip()) for w in self.params.widths.split(",") if w.strip()]
-        df = pd.read_fwf(self.params.filepath, widths=widths)
+        df = pd.read_fwf(self.params.local_path(), widths=widths)
         return {"df": _apply_date_parsing(df, self.params)}
 
 
@@ -257,7 +267,7 @@ class ExcelLoader(Node):
         if isinstance(sheet, str) and sheet.strip().isdigit():
             sheet = int(sheet.strip())
         df = pd.read_excel(
-            self.params.filepath, sheet_name=sheet, header=self.params.header_row
+            self.params.local_path(), sheet_name=sheet, header=self.params.header_row
         )
         return {"df": _apply_date_parsing(df, self.params)}
 
@@ -285,7 +295,7 @@ class JSONLoader(Node):
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
         df = pd.read_json(
-            self.params.filepath,
+            self.params.local_path(),
             orient=self.params.orient or None,
             lines=self.params.lines,
         )
@@ -312,7 +322,7 @@ class ParquetLoader(Node):
 
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
-        df = pd.read_parquet(self.params.filepath, columns=self.params.columns or None)
+        df = pd.read_parquet(self.params.local_path(), columns=self.params.columns or None)
         return {"df": df}
 
 
@@ -336,7 +346,7 @@ class FeatherLoader(Node):
 
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
-        df = pd.read_feather(self.params.filepath, columns=self.params.columns or None)
+        df = pd.read_feather(self.params.local_path(), columns=self.params.columns or None)
         return {"df": df}
 
 
@@ -359,7 +369,83 @@ class StataLoader(Node):
     def run(self, **inputs: Any) -> dict[str, Any]:
         self.validate_inputs(inputs)
         df = pd.read_stata(
-            self.params.filepath,
+            self.params.local_path(),
             convert_categoricals=self.params.convert_categoricals,
         )
         return {"df": df}
+
+
+# --------------------------------------------------------------------------
+# web data
+# --------------------------------------------------------------------------
+
+
+class WebLoaderParams(NodeParams):
+    """Parameters for :class:`WebLoader`."""
+
+    url: str = Field(description="Web address of the data (https://...).")
+    format: Literal["auto", "csv", "excel", "json", "parquet"] = Field(
+        default="auto", description="What the address serves. Auto = tell from its first bytes."
+    )
+    sep: str = visible_field(
+        "",
+        visible_when_in=("format", ("auto", "csv")),
+        description="Column separator of a CSV. Blank = detect it.",
+    )
+    parse_dates: bool = _parse_dates_field()
+    datetime_columns: str = _datetime_columns_field()
+    datetime_format: str = _datetime_format_field()
+
+    def source_paths(self) -> tuple[str, ...]:
+        """The saved copy -- see ``LoaderParams.source_paths``."""
+        return (str(web.copy_path(self.url)),) if web.is_url(self.url) else ()
+
+
+def _sniff_format(head: bytes) -> str:
+    """Tell a download's format from its first bytes."""
+    if head.startswith(b"PAR1"):
+        return "parquet"
+    if head.startswith(b"PK\x03\x04"):  # a zip: what an .xlsx is
+        return "excel"
+    if head.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] in (b"{", b"["):
+        return "json"
+    return "csv"
+
+
+def _sniff_sep(head: bytes) -> str:
+    import csv
+
+    text = head.decode("utf-8", errors="ignore")
+    try:
+        return csv.Sniffer().sniff(text.split("\n", 20)[0], delimiters=",;\t|").delimiter
+    except csv.Error:
+        return ","
+
+
+@register_node
+class WebLoader(Node):
+    """Load a table from a web address (CSV, Excel, JSON or Parquet)."""
+
+    node_type = "web_loader"
+    category = "loading"
+    inputs: list[Port] = []
+    outputs = [Port(name="df", dtype="dataframe")]
+    params_schema = WebLoaderParams
+
+    def run(self, **inputs: Any) -> dict[str, Any]:
+        self.validate_inputs(inputs)
+        if not web.is_url(self.params.url):
+            raise ValueError("The url must start with http:// or https://.")
+        path = web.fetch(self.params.url)
+        with open(path, "rb") as handle:
+            head = handle.read(64 * 1024)
+        kind = self.params.format if self.params.format != "auto" else _sniff_format(head)
+        if kind == "parquet":
+            df = pd.read_parquet(path)
+        elif kind == "excel":
+            df = pd.read_excel(path)
+        elif kind == "json":
+            df = pd.read_json(path)
+        else:
+            df = pd.read_csv(path, sep=self.params.sep or _sniff_sep(head))
+        return {"df": _apply_date_parsing(df, self.params)}

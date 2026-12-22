@@ -1,0 +1,154 @@
+{
+  "nodes": [
+    {
+      "id": "CO2 readings",
+      "node_type": "example_data",
+      "params": {
+        "dataset": "statsmodels/co2"
+      }
+    },
+    {
+      "id": "Date column",
+      "node_type": "reset_index",
+      "params": {
+        "drop": false,
+        "index_name": "date"
+      }
+    },
+    {
+      "id": "Monthly",
+      "node_type": "resample_datetime",
+      "params": {
+        "datetime_column": "date",
+        "rule": "MS",
+        "agg": "mean",
+        "fill": "interpolate_linear"
+      }
+    },
+    {
+      "id": "Last 15 years",
+      "node_type": "tail",
+      "params": {
+        "n": 180
+      }
+    },
+    {
+      "id": "Trend and season",
+      "node_type": "seasonal_decompose",
+      "params": {
+        "column": "co2",
+        "period": 12
+      }
+    },
+    {
+      "id": "ARIMA",
+      "node_type": "arima",
+      "params": {
+        "column": "co2",
+        "p": 1,
+        "d": 1,
+        "q": 1,
+        "seasonal": true,
+        "P": 0,
+        "D": 1,
+        "Q": 1,
+        "seasonal_periods": 12,
+        "trend": "n",
+        "forecast_periods": 24
+      }
+    },
+    {
+      "id": "Forecast",
+      "node_type": "forecast_plot",
+      "params": {
+        "history_window": 72,
+        "title": "CO2, next two years"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "CO2 readings",
+      "source_port": "df",
+      "target_node": "Date column",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Date column",
+      "source_port": "df",
+      "target_node": "Monthly",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Monthly",
+      "source_port": "df",
+      "target_node": "Last 15 years",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Last 15 years",
+      "source_port": "df",
+      "target_node": "Trend and season",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Last 15 years",
+      "source_port": "df",
+      "target_node": "ARIMA",
+      "target_port": "df"
+    },
+    {
+      "source_node": "ARIMA",
+      "source_port": "model",
+      "target_node": "Forecast",
+      "target_port": "model"
+    }
+  ],
+  "canvas": {
+    "version": 1,
+    "nodes": {
+      "CO2 readings": {
+        "pos": [
+          0,
+          0
+        ]
+      },
+      "Date column": {
+        "pos": [
+          280,
+          0
+        ]
+      },
+      "Monthly": {
+        "pos": [
+          560,
+          0
+        ]
+      },
+      "Last 15 years": {
+        "pos": [
+          840,
+          0
+        ]
+      },
+      "Trend and season": {
+        "pos": [
+          1120,
+          -240
+        ]
+      },
+      "ARIMA": {
+        "pos": [
+          1120,
+          0
+        ]
+      },
+      "Forecast": {
+        "pos": [
+          1440,
+          0
+        ]
+      }
+    }
+  }
+}

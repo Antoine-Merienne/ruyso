@@ -26,6 +26,7 @@ MICRO_TYPE_GROUPS: dict[str, list[list[str]]] = {
             "parquet_loader",
             "feather_loader",
             "stata_loader",
+            "web_loader",
         ],
         # geographic / border data
         [

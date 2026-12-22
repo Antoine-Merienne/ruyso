@@ -1,0 +1,88 @@
+{
+  "nodes": [
+    {
+      "id": "Penguins",
+      "node_type": "example_data",
+      "params": {
+        "dataset": "seaborn/penguins"
+      }
+    },
+    {
+      "id": "Drop gaps",
+      "node_type": "drop_na",
+      "params": {
+        "columns": [
+          "bill_length_mm",
+          "bill_depth_mm"
+        ]
+      }
+    },
+    {
+      "id": "Scatter",
+      "node_type": "matplotlib_plot",
+      "params": {
+        "x": "bill_length_mm",
+        "y": "bill_depth_mm",
+        "color_by": "species",
+        "colormap": "tab10",
+        "title": "Three species, three bills"
+      }
+    },
+    {
+      "id": "Report",
+      "node_type": "export_to_dashboard",
+      "params": {
+        "title": ""
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "Penguins",
+      "source_port": "df",
+      "target_node": "Drop gaps",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Drop gaps",
+      "source_port": "df",
+      "target_node": "Scatter",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Scatter",
+      "source_port": "figure",
+      "target_node": "Report",
+      "target_port": "figure"
+    }
+  ],
+  "canvas": {
+    "version": 1,
+    "nodes": {
+      "Penguins": {
+        "pos": [
+          0,
+          0
+        ]
+      },
+      "Drop gaps": {
+        "pos": [
+          300,
+          0
+        ]
+      },
+      "Scatter": {
+        "pos": [
+          600,
+          0
+        ]
+      },
+      "Report": {
+        "pos": [
+          900,
+          0
+        ]
+      }
+    }
+  }
+}

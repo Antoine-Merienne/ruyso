@@ -799,6 +799,51 @@ QPlainTextEdit#ruysoRunLog {{
     border: none;
     border-radius: 0px;
 }}
+/* The Documentation tab (ui/help_panel.py) is reading matter, not
+   output: the UI font, on the same page colour as the Log beside it,
+   under a slim bar of flat tools like the Dashboard's strip. */
+QTextBrowser#ruysoHelp {{
+    font-family: {UI_FONT_FAMILY};
+    background-color: {surface};
+    border: none;
+    border-top: 1px solid {border};
+    border-radius: 0px;
+}}
+QWidget#ruysoPaneBar, QWidget#ruysoFigures {{
+    background-color: {surface};
+}}
+QToolButton#ruysoPaneTool, QToolButton#ruysoPaneArrow {{
+    background-color: transparent;
+    color: {text};
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 2px 8px;
+}}
+QToolButton#ruysoPaneArrow {{
+    font-size: 16px;
+    padding: 0px 8px 2px 8px;
+}}
+QToolButton#ruysoPaneTool:hover, QToolButton#ruysoPaneArrow:hover {{
+    background-color: {tonal_hover};
+}}
+QToolButton#ruysoPaneTool:pressed, QToolButton#ruysoPaneArrow:pressed {{
+    background-color: {tonal};
+    border: 1px solid {primary};
+}}
+QToolButton#ruysoPaneTool:disabled, QToolButton#ruysoPaneArrow:disabled {{
+    color: {disabled_text};
+}}
+QLabel#ruysoPaneTitle {{
+    background: transparent;
+    font-weight: 600;
+}}
+QLabel#ruysoPaneMuted {{
+    background: transparent;
+    color: {disabled_text};
+}}
+QLabel#ruysoHelpCrumbs {{
+    background: transparent;
+}}
 
 /* --- Scroll areas & slim scrollbars --------------------------- */
 /* No frame: the Options-panel param scroller and the tickbox lists

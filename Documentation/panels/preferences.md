@@ -1,89 +1,113 @@
 # Preferences
 
-Preferences set app-wide defaults: appearance, execution, caching, chart and export defaults, and which node families (toolboxes) appear in the menus.
+Choices that apply to the whole app. Open them with Cmd+, (Ctrl+,) or **Edit ▸ Preferences…** (on a Mac, look in the **Ruyso** menu).
 
-**Edit ▸ Preferences…** (`Cmd/Ctrl+,`; macOS files it under the
-application menu) opens nine pages — General, Appearance, Execution,
-Cache, Chart defaults, Export, Dashboard, Data, Advanced. Values live in
-`~/.config/ruyso/settings.json` (`$RUYSO_CONFIG_DIR` overrides it),
-written atomically, alongside `colormaps.json`.
+![The Preferences window](../images/screens/preferences.png)
 
-`engine/settings.py` holds them because several are read with no window
-open: the disk-cache budget by `engine/cache.py`, the plot style and
-font by `nodes/viz.py`. A headless run honours the same preferences the
-app does. `DEFAULTS` is the single source of truth for what exists and
-what type it is — an unknown key is refused on write, and a stored value
-of the wrong type is ignored on read, so a hand-edited or
-newer-version settings file degrades to defaults instead of breaking
-the app.
+Nothing changes until you click **Apply** or **OK**. The defaults suit most people.
 
-Four things are worth knowing:
+## General
 
-- **Changes are staged.** Editing a control writes to a pending dict;
-  OK or Apply commits, Cancel drops it. Unlike the colormap dialogs,
-  several of these (font size, accent, grid) change how the whole app
-  looks the instant they land.
-- **Chart / Export / Data defaults seed *new nodes*** — applied at
-  creation by `ui/node_defaults.py`, not by rewriting schema defaults.
-  Existing nodes keep their values, and `pipeline_to_canvas` suspends
-  seeding entirely: a file's unmentioned parameter means the node's own
-  default, the same on every machine, rather than "whatever this person
-  prefers".
-- **Blank or 0 means "leave each node's own default alone."** The
-  graphers deliberately use eight different figure sizes (one is a
-  6.0×2.2 strip), so a single figure-size preference applied to all of
-  them would flatten choices their authors made on purpose. Set one and
-  it wins everywhere; leave it at 0 and nothing is overridden.
-- **The disk-cache budget is applied at startup, on a background
-  thread.** joblib 1.5 dropped `bytes_limit` from `Memory.__init__`, so
-  it has to be an explicit `reduce_size` pass, and that walks the whole
-  directory — not something to do on the way to seeing a result. The
-  cache may drift over its budget during a long session; it is a disk
-  allowance, not a hard ceiling.
-
-The window also behaves like a document: the title names the open file
-and gains a `•` while there are unsaved edits (which is exactly "the
-undo stack has moved since the last save", straight off `QUndoStack`),
-and closing with unsaved work prompts unless that preference is off.
-
-### Toolboxes
-
-129 nodes is a lot to scroll past when your work is loading a CSV and
-plotting it, so **Preferences ▸ Toolbox** switches families off:
-
-| Family | Modules | Nodes |
+| Preference | Default | What it does |
 |---|---|---|
-| Loading | `loaders`, `example_data` | 8 — always on |
-| Transform | `transforms` | 29 — always on |
-| Charts | `viz` | 23 — always on |
-| Export | `export` | 4 |
-| Machine learning | `models`, `model_ops` | 26 |
-| Statistics & time series | `statistics` | 19 |
-| Geo / maps | `geo_loaders`, `geo_transforms`, `geo_viz` | 20 |
+| **Restore window size and position** | on | Reopen the window where you left it. |
+| **Ask before discarding unsaved changes** | on | Warn you when closing without saving. Keep it on. |
+| **Default folder** | *blank* | Where file windows open. Blank uses the last folder. |
 
-A family is defined by its **modules**, not by node category, because
-that is the granularity an import can be skipped at — and the two do not
-line up: `models.py` holds one transform node among its model nodes, and
-geo spans three modules across three categories.
+## Appearance
 
-Switching one off does two things. It **shortens the menus** at once:
-`node_factory.core_node_types_by_category` filters by the enabled set,
-and the New Node menu, the canvas menu and the micro-type dropdown all
-read that one function, so they narrow together. And it **skips the
-import** at the next launch, via
-`NodeRegistry.discover_package(only=…)` — measured, dropping geo takes
-node discovery from **671 ms to 451 ms** and means geopandas and pyproj
-are never imported at all. Only geo carries real weight; statistics and
-ML together add ~25 ms, because pandas and numpy arrive with
-`transforms` regardless. The page says so, since the menu change is
-immediate and the load-time change is not.
+| Preference | Default | What it does |
+|---|---|---|
+| **Theme** | Follow the system | Light or dark. |
+| **Accent colour** | *blank* | The colour of buttons and selections. |
+| **Interface font size** | 0 | Size of the app's text. 0 follows your computer. |
+| **Canvas grid** | Dots | The pattern behind the nodes. |
+| **Grid spacing** | 20 | Space between the steps nodes snap to. |
+| **Snap nodes to the grid** | off | Line nodes up as you move them. |
+| **Show figure previews on nodes** | on | The small charts under chart nodes. |
+| **Preview size** | 180 | Their width. |
+| **Show the run log panel** | on | The area under the canvas. |
 
-Two edges are handled. A family the canvas is **using cannot be switched
-off** — the dialog names the nodes and refuses, rather than letting you
-create a pipeline you cannot reopen. And opening a pipeline whose nodes
-come from a switched-off family **offers to switch it back on**, naming
-the family; declining leaves both the preference and the canvas alone.
+## Execution
 
-The filter lives in `node_factory`, never in `NodeRegistry`: the
-registry is the truth about what the app *has*, and a preference about
-what to show is not its business.
+| Preference | Default | What it does |
+|---|---|---|
+| **Run automatically as the pipeline changes** | on | Same as the **auto** pill. |
+| **Wait after an edit** | 450 | Pause before an automatic run, in milliseconds. Raise it if runs start while you are still typing. |
+| **Re-render figures during auto-run** | on | Off leaves charts as they are until you press **Run Pipeline**. Faster with many charts. |
+| **Stop at the first error** | off | Off runs everything that can be run, so you see all the problems at once. |
+
+## Toolbox
+
+Switch off the families of nodes you never use, to shorten the menus. Loading, Transform and Charts always stay on. You can switch off **Export**, **Machine learning**, **Statistics & time series** and **Geo / maps**; without maps, the app also starts faster the next time.
+
+**Enable all** brings everything back, and **Only essentials** keeps the minimum. Ruyso will not switch off a family you are using. If you open a pipeline that needs one, it offers to switch it back on.
+
+## Cache
+
+Ruyso keeps the results of slow steps on your disk, to reuse them.
+
+| Preference | Default | What it does |
+|---|---|---|
+| **Cache results on disk** | on | Off recalculates everything each time you start the app. |
+| **Location** | | Where the results are kept. |
+| **Currently using** | | The space they take. |
+| **Maximum size** | 2 GB | The oldest results go first. Checked when the app starts. |
+| **Trim to the limit now** | | Makes room straight away. |
+| **Clear cache** | | Deletes these results. Safe: it only costs time. |
+
+## Chart defaults
+
+These apply to charts you create *from now on*. Existing ones do not change.
+
+| Preference | Default | What it does |
+|---|---|---|
+| **Figure width**, **Figure height** | 0 | In inches. 0 lets each chart use the size that suits it. |
+| **Figure resolution** | 0 | Dots per inch. 0 is automatic. |
+| **Continuous colormap** | *blank* | Colours for numbers. |
+| **Categorical colormap** | *blank* | Colours for categories. |
+| **Plot style** | `seaborn-v0_8-whitegrid` | The overall look: background, grid, lines. |
+| **Plot font** | *blank* | The font of the charts. |
+
+## Export
+
+Starting values for new Exporter nodes.
+
+| Preference | Default | What it does |
+|---|---|---|
+| **Figure format** | `png` | `pdf` or `svg` stay sharp at any size. |
+| **Figure resolution** | 150 | Dots per inch. 300 for printing. |
+| **Transparent background** | off | Useful on coloured slides. |
+| **Trim whitespace around the figure** | on | Cut the empty margins. |
+| **Table format** | `csv` | `xlsx` for Excel. |
+| **Default export folder** | *blank* | Where **Browse…** and **Dashboard ▸ Exporter…** open. Blank is next to your pipeline. |
+
+## Dashboard
+
+| Preference | Default | What it does |
+|---|---|---|
+| **Show the alignment grid** | off | Helps to place blocks by eye. |
+| **Snap blocks to the grid** | off | Line blocks up as you move them. |
+| **Grid spacing** | 20 | Space between the grid lines. |
+| **Exported page size** | Fit the content | Or A4, or Letter. For PDF exports. |
+| **Export resolution** | 200 | For PNG exports. |
+| **Title font**, **Text font** | *blank* | Fonts of new texts. |
+
+## Data
+
+| Preference | Default | What it does |
+|---|---|---|
+| **Rows to show in the Table tab** | 5000 | More is slower. Your pipeline always uses every row. |
+| **Decimal places** | 4 | For display only: nothing is rounded in the data. |
+| **Show missing values as** | *blank* | Type `–` or `NA` to make gaps visible. |
+| **CSV separator** | `,` | For new file loaders. Set it to `;` if most of your files use it. |
+| **CSV encoding** | `utf-8` | For new file loaders. |
+| **CSV decimal point** | `.` | For new file loaders. Set it to `,` for files that write `12,5`. |
+
+## Advanced
+
+| Preference | Default | What it does |
+|---|---|---|
+| **Verbose run log** | off | Print every result in full in the Log. Slow with large tables. |
+| **Settings folder** | | Where your preferences and colours are stored. |
+| **Reset all preferences** | | Back to the defaults. Your pipelines are not touched. |

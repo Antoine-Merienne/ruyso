@@ -2732,6 +2732,8 @@ class ConfusionMatrixPlot(Node):
                 default_xlabel="Predicted label", default_ylabel="True label",
                 frame=False,
             )
+            # The plot style has its own idea of a grid, across the cells.
+            ax.grid(bool(p.show_grid))
         return {"figure": fig}
 
 
@@ -3068,7 +3070,7 @@ class LearningCurvePlot(Node):
 
         with _plot_context(plt):
             fig, ax = _new_figure(p)
-            LearningCurveDisplay.from_estimator(
+            display = LearningCurveDisplay.from_estimator(
                 clone(model),
                 X,
                 inputs["y"],
@@ -3079,10 +3081,14 @@ class LearningCurvePlot(Node):
                 std_display_style="fill_between" if p.shade_std else "errorbar",
                 line_kw={"marker": "o"},
             )
-            lines = ax.get_lines()
-            if len(lines) >= 2:
-                lines[0].set_color(p.train_color or "darkorange")
-                lines[1].set_color(p.test_color or "darkblue")
+            colors = (p.train_color or "darkorange", p.test_color or "darkblue")
+            spreads = (
+                display.fill_between_ if p.shade_std
+                else [bars for _line, _caps, (bars,) in display.errorbar_]
+            )
+            for line, spread, color in zip(ax.get_lines(), spreads, colors):
+                line.set_color(color)
+                spread.set_color(color)
             _curve_legend(ax, p)
             _finalize_plot(
                 fig, ax, p,

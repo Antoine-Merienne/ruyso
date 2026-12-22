@@ -33,8 +33,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from NodeGraphQt import BaseNode
-from PySide6.QtCore import QByteArray, QPoint, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtCore import QByteArray, QPoint, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -49,6 +49,7 @@ from ruyso_app.engine.codegen import save_script
 from ruyso_app.engine.graph import GraphValidationError, PipelineGraph
 from ruyso_app.core import toolboxes
 from ruyso_app.core.registry import NodeRegistry
+from ruyso_app.core import web
 from ruyso_app.engine import settings
 from ruyso_app.engine.errors import NodeError
 from ruyso_app.engine.serialization import (
@@ -57,7 +58,7 @@ from ruyso_app.engine.serialization import (
     load_document,
     save_document,
 )
-from ruyso_app.ui import render_queue, theme
+from ruyso_app.ui import help_panel, render_queue, theme
 from ruyso_app.ui.auto_run import AutoRunController
 from ruyso_app.ui.canvas import PipelineCanvas
 from ruyso_app.ui.column_spec import (
@@ -86,6 +87,7 @@ from ruyso_app.ui.node_menu import install_new_node_menu, refresh_new_node_menu
 from ruyso_app.ui.node_preview import (
     NodePreviewOverlay,
     figure_axis_limits,
+    is_figure_node,
     resolve_figure,
     resolve_source_node,
 )
@@ -195,6 +197,8 @@ class MainWindow(QMainWindow):
         self._dashboard_page = DashboardPage()
         self._structural_page = StructuralPage(self._graph)
         self._options = self._pipeline_page.options_panel
+        for page in (self._pipeline_page, self._dashboard_page):
+            page.options_panel.export_folder = self._export_folder
         #: True while a document's nodes are being put on the canvas, so a
         #: loaded structural_model node does not pull the window to its tab.
         self._loading_document = False
@@ -203,6 +207,10 @@ class MainWindow(QMainWindow):
         # Clicking a figure preview selects its plot, so the Options
         # panel stays on that node while its pop-out window is open.
         self._preview_overlay.node_activated.connect(self._on_preview_clicked)
+        figures = self._pipeline_page.figures
+        figures.zoom_requested.connect(self._preview_overlay.open_window)
+        figures.export_folder = self._export_folder
+        self._graph.nodes_deleted.connect(self._refresh_figures)
         self._preview_overlay.layout_changed.connect(self._on_canvas_layout_changed)
 
         self._tab_bar = TabBar(TABS)
@@ -464,6 +472,30 @@ class MainWindow(QMainWindow):
         # Clicking the tab-band "auto" chip is the same switch.
         self._tab_bar.auto_pill.clicked.connect(self._auto_run_action.toggle)
 
+        # -- Help menu (always) ----------------------------------------
+        help_menu = menu_bar.addMenu("Help")
+        docs = help_menu.addAction("Documentation", self._on_show_documentation)
+        docs.setShortcut(QKeySequence.HelpContents)  # F1; Cmd+? on macOS
+        help_menu.addAction(
+            "Tutorials", lambda: self._on_show_documentation("README.md", "learn-by-doing")
+        )
+        help_menu.addSeparator()
+        help_menu.addAction(
+            "Online Documentation",
+            lambda: QDesktopServices.openUrl(QUrl(help_panel.ONLINE + "Documentation/README.md")),
+        )
+        help_menu.addAction(
+            "Report a Problem", lambda: QDesktopServices.openUrl(QUrl(help_panel.ISSUES))
+        )
+
+    def _on_show_documentation(self, page: str = "", anchor: str = "") -> None:
+        """The Documentation tab, at ``page`` if given (relative to the booklet)."""
+        self._tab_bar.set_current_key("pipeline")
+        help_view = self._pipeline_page.help
+        if page and help_view.root is not None:
+            help_view.open(help_view.root / page, anchor)
+        self._pipeline_page.show_help()
+
     # -- document state --------------------------------------------------
 
     def is_modified(self) -> bool:
@@ -519,6 +551,10 @@ class MainWindow(QMainWindow):
         if self._pipeline_path:
             return str(Path(self._pipeline_path).parent)
         return str(settings.get("general.default_folder") or "")
+
+    def _export_folder(self) -> str:
+        """Where a dialog choosing an exported file should open."""
+        return str(settings.get("export.folder") or "") or self._dialog_folder()
 
     def confirm_discard_changes(self) -> bool:
         """
@@ -810,13 +846,33 @@ class MainWindow(QMainWindow):
                 input_model_names(node, self._last_outputs),
             )
             self._options.set_axis_limits(self._axis_limits_for(node))
+            core = type(node).CORE_NODE_CLASS
+            self._pipeline_page.help.show_node(core.node_type, core.category)
+            self._pipeline_page.figures.show_node(node.id)
         else:
             self._options.clear()
+            self._pipeline_page.help.show_node(None)
 
     def _axis_limits_for(self, node: BaseNode) -> dict[str, str]:
         """The axis range this node's last-rendered plot used, if any."""
         figure = resolve_figure(node, self._last_outputs)
         return figure_axis_limits(figure)
+
+    def _refresh_figures(self, *_args: object) -> None:
+        """Hand the Figures tab every plot of the last run, in reading order."""
+        try:
+            nodes = sorted(
+                (n for n in self._graph.all_nodes() if is_figure_node(n)),
+                key=lambda n: tuple(n.pos()),
+            )
+            items = []
+            for node in nodes:
+                figure = resolve_figure(node, self._last_outputs)
+                if figure is not None:
+                    items.append((node.id, node.name(), figure))
+            self._pipeline_page.figures.set_figures(items)
+        except RuntimeError:  # nodes_deleted while the window is torn down
+            pass
 
     def _on_preview_clicked(self, node_id: str) -> None:
         """A figure thumbnail was clicked: select its node (NodeGraphQt's
@@ -956,12 +1012,12 @@ class MainWindow(QMainWindow):
 
     def _on_export_dashboard(self) -> None:
         path, _ = QFileDialog.getSaveFileName(
-            self, "Export Dashboard", "", "PDF (*.pdf);;PNG image (*.png)"
+            self, "Export Dashboard", self._export_folder(), "PDF (*.pdf);;PNG image (*.png)"
         )
         if not path:
             return
         try:
-            self._dashboard_page.export(path, dpi=200)
+            self._dashboard_page.export(path)
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
             self._show_error("Could not export dashboard", exc)
         else:
@@ -1110,6 +1166,7 @@ class MainWindow(QMainWindow):
             self._graph.clear_undo_stack()
             self._last_outputs = {}
             self._run_snapshot = {}
+            self._refresh_figures()
             self._mark_saved(path)
             self.statusBar().showMessage(f"Opened {path}", 5000)
 
@@ -1197,6 +1254,10 @@ class MainWindow(QMainWindow):
         self._pending_snapshot = pipeline_signatures(pipeline)
         self._node_status.reset("pending")  # clear stale dots before streaming
 
+        if force:  # "recompute everything" includes fetching web data again
+            for spec in pipeline.nodes.values():
+                for value in spec.params.values():
+                    web.forget(value)
         self._worker = PipelineExecutionWorker(
             pipeline, result_cache=None if force else self._auto_run.cache_snapshot()
         )
@@ -1238,6 +1299,7 @@ class MainWindow(QMainWindow):
         self._last_outputs = outputs
         self._last_run_errors = errors
         self._preview_overlay.set_run_outputs(outputs)
+        self._refresh_figures()
         self._dashboard_page.sync_figures(
             self._graph, outputs, self._table_modified_set(), set(errors)
         )
@@ -1330,6 +1392,7 @@ class MainWindow(QMainWindow):
                 self._run_snapshot[node_id] = signatures[node_id]
 
         self._preview_overlay.set_run_outputs(self._last_outputs)
+        self._refresh_figures()
         self._dashboard_page.sync_figures(
             self._graph, self._last_outputs,
             self._table_modified_set(), set(self._last_run_errors),

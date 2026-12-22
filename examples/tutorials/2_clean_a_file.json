@@ -1,0 +1,186 @@
+{
+  "nodes": [
+    {
+      "id": "Sales file",
+      "node_type": "csv_loader",
+      "params": {
+        "filepath": "examples/tutorials/shop_sales.csv",
+        "sep": ";",
+        "decimal": ",",
+        "parse_dates": true,
+        "datetime_columns": "date",
+        "datetime_format": "%d/%m/%Y"
+      }
+    },
+    {
+      "id": "Fill units",
+      "node_type": "fill_na",
+      "params": {
+        "columns": [
+          "units"
+        ],
+        "method": "median"
+      }
+    },
+    {
+      "id": "Revenue",
+      "node_type": "custom_operation",
+      "params": {
+        "code": "df['revenue'] = df['units'] * df['price']"
+      }
+    },
+    {
+      "id": "Pick columns",
+      "node_type": "column_filter",
+      "params": {
+        "columns": [
+          "date",
+          "revenue"
+        ],
+        "mode": "keep"
+      }
+    },
+    {
+      "id": "Monthly total",
+      "node_type": "resample_datetime",
+      "params": {
+        "datetime_column": "date",
+        "rule": "MS",
+        "agg": "sum"
+      }
+    },
+    {
+      "id": "Monthly chart",
+      "node_type": "time_series_plot",
+      "params": {
+        "x_column": "date",
+        "y_column": "revenue",
+        "mark": "line+markers",
+        "title": "Revenue per month"
+      }
+    },
+    {
+      "id": "By product",
+      "node_type": "pivot_table",
+      "params": {
+        "index": [
+          "product"
+        ],
+        "columns": [
+          "shop"
+        ],
+        "values": [
+          "revenue"
+        ],
+        "functions": [
+          "sum"
+        ]
+      }
+    },
+    {
+      "id": "Save table",
+      "node_type": "export_table",
+      "params": {
+        "filepath": "sales_by_product.csv",
+        "format": "csv"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "Sales file",
+      "source_port": "df",
+      "target_node": "Fill units",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Fill units",
+      "source_port": "df",
+      "target_node": "Revenue",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Revenue",
+      "source_port": "df",
+      "target_node": "Pick columns",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Pick columns",
+      "source_port": "df",
+      "target_node": "Monthly total",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Monthly total",
+      "source_port": "df",
+      "target_node": "Monthly chart",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Revenue",
+      "source_port": "df",
+      "target_node": "By product",
+      "target_port": "df"
+    },
+    {
+      "source_node": "By product",
+      "source_port": "df",
+      "target_node": "Save table",
+      "target_port": "table"
+    }
+  ],
+  "canvas": {
+    "version": 1,
+    "nodes": {
+      "Sales file": {
+        "pos": [
+          0,
+          0
+        ]
+      },
+      "Fill units": {
+        "pos": [
+          300,
+          0
+        ]
+      },
+      "Revenue": {
+        "pos": [
+          600,
+          0
+        ]
+      },
+      "Pick columns": {
+        "pos": [
+          900,
+          0
+        ]
+      },
+      "Monthly total": {
+        "pos": [
+          1200,
+          0
+        ]
+      },
+      "Monthly chart": {
+        "pos": [
+          1500,
+          -120
+        ]
+      },
+      "By product": {
+        "pos": [
+          900,
+          330
+        ]
+      },
+      "Save table": {
+        "pos": [
+          1200,
+          330
+        ]
+      }
+    }
+  }
+}

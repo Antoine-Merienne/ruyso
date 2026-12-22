@@ -1843,3 +1843,26 @@ def test_the_fit_options_are_tied_to_the_method_and_the_interval():
     assert visible_unless(fields["confidence_level"]) == ("ci_style", "none")
     assert visible_when(fields["point_size"]) == ("show_points", "True")
     assert fields["show_points"].default is False
+
+
+@pytest.mark.parametrize("shade", [True, False])
+def test_learning_curve_spread_matches_its_line(shade):
+    from matplotlib.colors import to_rgb
+
+    b = _mv_data("binary")
+    ax = LearningCurvePlot(
+        params=LearningCurvePlotParams(cv=3, n_points=4, shade_std=shade)
+    ).run(model=_rf(b), X=b["X_train"], y=b["y_train"])["figure"].axes[0]
+    lines = [to_rgb(line.get_color()) for line in ax.get_lines()]
+    spreads = [tuple(c.get_edgecolor()[0][:3]) for c in ax.collections]
+    assert len(lines) == 2 and lines[0] != lines[1]
+    assert spreads == lines
+
+
+@pytest.mark.parametrize("show", [True, False])
+def test_confusion_matrix_grid_follows_the_setting(show):
+    b = _mv_data("binary")
+    ax = ConfusionMatrixPlot(params=ConfusionMatrixPlotParams(show_grid=show)).run(
+        model=_rf(b), X=b["X_test"], y=b["y_test"]
+    )["figure"].axes[0]
+    assert any(line.get_visible() for line in ax.get_xgridlines()) is show

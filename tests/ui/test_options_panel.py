@@ -201,6 +201,26 @@ def test_path_field_has_a_browse_button_and_an_expanding_edit(qapp):
     assert edit.sizePolicy().horizontalPolicy() == QSizePolicy.Expanding
 
 
+def test_a_web_address_offers_to_download_again(qapp, monkeypatch):
+    from ruyso_app.core import web
+
+    graph = _graph(qapp)
+    node = graph.create_node(qt_type_for("csv_loader"), name="load")
+    panel = OptionsPanel()
+    panel.show_node(node, BY_CAT)
+    again = next(b for b in panel._params_host.findChildren(QPushButton) if b.text() == "Download again")
+    edit = panel._params_host.findChildren(QLineEdit)[0]
+    assert again.isHidden()  # a file path has nothing to download
+    edit.setText("https://example.org/data.csv")
+    assert not again.isHidden()
+
+    forgotten, runs = [], []
+    monkeypatch.setattr(web, "forget", forgotten.append)
+    panel.recompute_requested.connect(lambda: runs.append(1))
+    again.click()
+    assert (forgotten, runs) == (["https://example.org/data.csv"], [1])
+
+
 def test_non_path_field_has_no_browse_button(qapp):
     graph = _graph(qapp)
     node = graph.create_node(qt_type_for("scaler"), name="scale")

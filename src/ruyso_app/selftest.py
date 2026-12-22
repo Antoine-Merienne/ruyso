@@ -242,6 +242,30 @@ def run() -> int:
             raise AssertionError(f"image formats not readable: {sorted(unreadable)}")
         checks.append("images")
 
+        # The booklet the Help panel shows, which a freezer has to be told about.
+        from ruyso_app.ui.help_panel import HelpPanel, docs_root
+
+        root = docs_root()
+        if root is None or not (root / "images/nodes/matplotlib_plot.png").is_file():
+            raise AssertionError("the documentation is not in the build")
+        help_view = HelpPanel()
+        help_view.show_node("matplotlib_plot", "grapher")
+        if "all-purpose chart" not in help_view.view.toPlainText():
+            raise AssertionError("the documentation of a node does not show")
+        help_view.deleteLater()
+        checks.append("documentation")
+
+        # Web data checks HTTPS against certifi's list (core/web.py); with
+        # the list missing, every download would fail on the certificate.
+        import ssl
+
+        import certifi
+
+        context = ssl.create_default_context(cafile=certifi.where())
+        if not context.cert_store_stats()["x509_ca"]:
+            raise AssertionError("certifi's certificate list is not in the build")
+        checks.append("certificates")
+
         window = MainWindow()
         window.close()
         app.processEvents()

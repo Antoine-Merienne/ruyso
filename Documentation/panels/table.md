@@ -1,24 +1,37 @@
 # The Table tab
 
-The Table tab shows every table a pipeline produces, step by step, with a summary of its columns.
+See your data after every step. This is the best place to check that a step did what you wanted.
 
-**Table tab navigator is a flat list, not a node diagram.** Steps
-appear in execution order; a step with several output tables (e.g.
-`train_test_split`) lists each one (`step / port`). Entries are
-greyed out until the pipeline has been run and produced that table.
-Selecting one fills the **Table description** panel and shows the
-data in a grid with mouse-resizable columns. The description has a
-scalar summary (kind of table — plain / geo / time-indexed /
-geo+time — row count, variable count, missing/empty-value count)
-plus two tables: **numeric variables** (`variable | type | mean |
-std. dev | min | max`; datetime columns included here) and **string
-/ categorical variables** (`variable | type | # distinct values`;
-bool columns included here). See `ui/table_description.py`.
+![The Table tab](../images/screens/table.png)
 
-**The Table tab keeps showing the last successful run.** Editing the
-pipeline afterwards does not blank the tables; instead a step whose
-type, parameters or wiring changed since that run — or anything
-downstream of such a step — is tagged **· modified** (pale yellow)
-in the navigator, so a stale table is never mistaken for the current
-result. Detection lives in `ui/run_snapshot.py`; the snapshot is
-reset when a pipeline file is opened.
+## The list of steps (top left)
+
+Each line is a table made by one of your steps. Click one to see it. A step that makes several tables, such as `train_test_split`, has a line for each.
+
+- **Greyed out:** this step has not produced a table yet.
+- **· modified:** you changed something since this table was made. Run the pipeline to refresh it.
+
+## The description (bottom left)
+
+| Line | Meaning |
+|---|---|
+| **Type** | a plain table, one with places, or one with dates |
+| **Rows** | number of rows |
+| **Variables** | number of columns |
+| **Missing / empty** | number of empty cells |
+
+Below, **Numeric variables** gives the average, spread, lowest and highest value of each number or date column. **String / categorical variables** gives how many different values each text column holds.
+
+**A habit worth taking.** After loading a file, check three things:
+
+1. Is the number of rows what you expected?
+2. Is a column of numbers listed as text? [Here is why](../guide/troubleshooting.md#my-numbers-are-treated-as-text).
+3. Do the lowest and highest values make sense? An age of 999 is usually a code for "unknown".
+
+## The data (right)
+
+The rows themselves. Drag the edge of a column title to widen it.
+
+Only the first 5,000 rows are shown, to stay fast, but your pipeline uses them all. You can change that limit, and the number of decimals, in [Preferences](preferences.md#data).
+
+The table is for reading only. To change values, use a [Transformer](../nodes/transform.md). To open it in Excel, use [`export_table`](../nodes/export.md#export_table).

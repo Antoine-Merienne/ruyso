@@ -61,6 +61,35 @@ src/ruyso_app/
 └── ui/       # NodeGraphQt canvas, property forms, main window
 ```
 
+## Updating this documentation
+
+The booklet is written for people who are new to data; this page is the only one for developers. It lives beside the code and is checked by the test suite (`tests/ui/test_documentation.py`).
+
+The app shows it too, in the **Documentation** tab under the canvas (`ui/help_panel.py`), at the selected node's section. `setup.py` copies the pages and pictures into the wheel as `ruyso_app/docs`, and `packaging/ruyso.spec` into the desktop build; a source checkout reads `Documentation/` directly. That puts three constraints on the pages:
+
+- Qt draws the Markdown but gives headings no anchors, so `page.md#anchor` is served by cutting that heading's section out of the page. Every link must point at a heading that exists, which the check enforces.
+- Links between pages stay relative. A link that leaves `Documentation/` opens on GitHub.
+- Qt ignores `<details>`; the panel shows its content unfolded. Avoid any other HTML.
+
+The prose is written by hand. Names, defaults, choices and "shown when" come from each node's `params_schema`, so they cannot drift: they sit between `<!-- gen: … -->` and `<!-- /gen -->`, and must not be edited by hand.
+
+| You changed… | Update |
+|---|---|
+| a node's setting | its sentence in `settings.toml` |
+| or added a node | a ``### `node_type` `` heading, a one-sentence summary, some advice, and `<!-- gen: node node_type -->` on its family's page, plus `settings.toml` |
+| or added a Grapher | the same, plus a recipe in `CHARTS` (`pictures.py`) |
+| a menu or a shortcut | `features.md` |
+| a preference | `panels/preferences.md` |
+| how the app looks | redraw the pictures |
+
+```bash
+.venv/bin/python Documentation/build.py            # refresh the generated parts, then check
+.venv/bin/python Documentation/build.py --check    # only check
+.venv/bin/python Documentation/build.py --images   # redraw every picture (needs the [ui] extra)
+```
+
+The check fails on an undocumented node or setting, on text for something that no longer exists, on a missing or unused picture and on a dead link. It cannot tell whether a sentence is true: run the node before describing it.
+
 ## What a run reports
 
 `PipelineScheduler.run()` / `run_available()` return a **`RunReport`**
@@ -297,3 +326,334 @@ class, and swapping the scene afterwards would orphan the live-pipe
 items already parented to it. The dot colour is derived from the canvas
 background, so the grid stays a hint in both themes rather than the
 fixed near-black NodeGraphQt ships.
+
+## How each part of the UI works
+
+### Changing a node's type
+
+**Micro-type change after creation = recreate.** Node classes are
+fully typed at instantiation (ports/params differ per micro type),
+so changing the Options dropdown deletes the node and builds a new
+one in place, keeping its name, position, every still-valid wire,
+and any parameter whose field name is shared. See
+`ui/node_editing.py`.
+
+### Status dots
+
+`run_available()` also tells **`blocked`** (something upstream failed)
+apart from **`unwired`** (a required input has nothing plugged in).
+Both draw a grey dot; only the tooltip differs. Conflating them made a
+canvas someone was still assembling look like a broken pipeline.
+
+That dot is **drawn with the node** (`ui/node_item.py`), not set as a
+pixmap on NodeGraphQt's icon slot, so it stays a circle however far you
+zoom in — the 16-px bitmap it used to be went visibly blocky. It is
+drawn rather than added as a child `QGraphicsEllipseItem`: a child item
+is destroyed with its C++ parent while the Python wrapper is still
+held, and collecting that wrapper afterwards segfaults in NodeGraphQt's
+`QUndoStack` teardown. `ui/node_status.py` keeps the pixmap path as a
+fallback for a node that is not ours.
+
+### Figure previews
+
+**On-canvas figure preview** is a **card in the canvas scene**
+(`ui/preview_card.py`), not a widget over it. It is re-placed from the
+node item's own `itemChange` (`ItemPositionHasChanged`, plus
+`draw_node` for a resize — `ui/node_item.py`), so it moves in the same
+frame as its node: the widget it replaced was re-placed by a 60 ms
+timer and, measured over a 60-frame drag, sat off its node in 44
+frames (a 0 → 6 → 12 → 18 px sawtooth); the card is off in none. It is
+stacked at z 0 — above the wires, below every node — so it never
+covers a neighbouring node. It is a *scene-owned* item rather than a
+child of the node: a child item is deleted with its C++ parent while
+Python still holds the wrapper, and collecting it afterwards segfaults
+in NodeGraphQt's `QUndoStack` teardown.
+
+It is drawn as a rounded card in the theme's panel colour with a
+hairline border (the node keeps the macro-type colour as its
+identity), around the figure on its own **white plate, as it will
+export**; before a run, a muted placeholder line. The figure is a
+**bitmap at the resolution it is shown at**: the plate's on-screen
+width × the device pixel ratio, rounded up to a power of two
+(`preview_card.raster_bucket`, 128–2048 px), re-rendered 150 ms after a
+zoom settles rather than on every frame of a pinch. The old thumbnail
+was scaled at *logical* size and shown on a 2× screen, which is why its
+tick labels were unreadable. An unchanged `Figure` object is never
+rasterised again, and a new one is rendered for the zoom the card was
+last *painted* at rather than for 1:1 — auto-run hands back a new
+figure after every edit, so rendering each at 1:1 left a zoomed-in card
+blurry after every change. A card asks for a re-render only when the
+size it needs actually changes: asking on every paint let unrelated
+repaints (a status-dot animation, a hover) keep restarting the
+debounce, so the re-render always ran a zoom step late. `figure_to_pixmap` goes through `savefig` with an
+explicit dpi rather than wrapping the figure in a `FigureCanvasAgg`,
+which would replace the canvas of a figure also open in a window.
+
+**Collapsing**: a chevron at the right of a figure node's name bar
+(drawn by `RuysoNodeItem`, pointing down while the card shows and right
+while it is collapsed) hides that one card; Preferences ▸ Appearance
+still turns them all off. The flag lives on the node item, so it
+survives delete + undo, and is saved in the document's `canvas` section
+(`ui/graph_bridge.canvas_layout` / `apply_canvas_layout`) with every
+node's position. It pushes no undo command — a Python `QUndoCommand` is
+exactly the teardown-crash area — so `MainWindow` marks the document
+modified with a flag of its own.
+
+Clicks on a card or a chevron are taken in a **viewport event filter**,
+before NodeGraphQt sees them: its viewer treats anything that is not a
+node or a wire as empty canvas and starts a rubber band without ever
+handing the press to the scene. A click acts on release over the same
+target, like a button. Clicking a card:
+- **selects its plot node**, so the Options panel shows that figure's
+  parameters while you look at it. The click is *accepted*: letting it
+  fall through (`QWidget.mousePressEvent` ignores the event) reached
+  the NodeGraphQt viewport, which read it as a click on empty canvas
+  and cleared the selection — opening a figure used to blank its own
+  options.
+- **raises one `FigureWindow` per node**, hidden on close and reused,
+  rather than stacking a new window per click.
+- opens it at a **stable size**: the figure's own `fig_width` ×
+  `fig_height` at a fixed 100 dpi, memoised on the figure and clamped
+  to 90 % of the screen. It must not read `figure.get_dpi()`: attaching
+  a `FigureCanvasQTAgg` rewrites the figure's dpi to
+  `devicePixelRatio × dpi`, and the ratio is only 2.0 once the widget
+  is on a Retina screen — so the same plot opened at 650×450, then at
+  1300×900 ever after. (Not reproducible offscreen, where the ratio is
+  always 1.0; the test applies the mutation by hand.)
+- an already-open window **follows re-renders**, so editing the plot's
+  params updates the big figure live.
+
+### Undo
+
+Edit ▸ Undo / Redo are driven by NodeGraphQt's own
+`QUndoStack` — it already records node creation, deletion, wiring and
+every `set_property`, so a parameter edit is as undoable as a deleted
+node. Two details make it usable: selecting a node is pushed with
+`push_undo=False` (`BaseNode.set_selected` would otherwise stack a
+command per node and the first few `Ctrl+Z` presses would only undo
+selections), and the resync that rebuilds the Options form hangs off
+the undo/redo *actions*, not off the stack's `indexChanged` — the
+latter fires on every ordinary edit too and would rebuild the form out
+from under the widget being typed in. Opening a pipeline clears the
+history, so an undo can never unbuild the file you just opened.
+
+### The Table tab
+
+**The Table tab keeps showing the last successful run.** Editing the
+pipeline afterwards does not blank the tables; instead a step whose
+type, parameters or wiring changed since that run — or anything
+downstream of such a step — is tagged **· modified** (pale yellow)
+in the navigator, so a stale table is never mistaken for the current
+result. Detection lives in `ui/run_snapshot.py`; the snapshot is
+reset when a pipeline file is opened.
+
+### The Dashboard
+
+Beyond figures and captions, the canvas takes **shapes** — rectangle,
+rounded rectangle, ellipse, line, arrow, triangle — because boxing a
+region, circling a result and pointing at it is how a plot becomes an
+argument. `ui/dashboard_shapes.py` carries two geometry models in one
+class: an *area* is a rect resized from its bottom-right corner, a
+*line* is two endpoints with a handle each, which is the only way to
+aim one.
+
+The **Add Shape** and **Arrange** menus are built once, in
+`ui/dashboard_menus.py`, and filled into all three places that offer
+them — the Dashboard menu, the canvas right-click and the left tool
+strip — so the three cannot list different commands. The canvas menu is
+built by `DashboardPage.build_context_menu()` apart from showing it,
+because `exec` blocks until someone clicks: a menu only ever built
+inside the handler is a menu no test can look at, which is how it came
+to be raising `NameError` on every right-click.
+
+**Arranging** (`ui/dashboard_layout.py`, pure functions over items):
+z-order, align on six edges, distribute, nudge with the arrow keys
+(Shift for 10px), duplicate, lock. Alignment works on each block's
+`visual_rect`, **not** its `sceneBoundingRect` — the latter includes the
+padding an item reserves for its selection handles, 15px for a shape
+against 3px for a figure, so aligning on it would leave the two twelve
+pixels out of line while both claimed to be aligned.
+
+**Undo.** The canvas has its own `QUndoStack`, and Edit ▸ Undo routes to
+whichever tab is in front — without that, editing the dashboard and
+pressing `Cmd+Z` would quietly undo something on the Pipeline tab, which
+is worse than a shortcut that does nothing. Rather than a command class
+per operation, each one records the scene either side of itself
+(`ui/dashboard_undo.py`): a dashboard holds tens of items, so a snapshot
+is cheap, and one mechanism covering add / move / resize / restyle /
+reorder / lock / delete is far less to get wrong than seven inverses.
+Snapshots hold the item **objects**, so undoing a delete puts back the
+same figure with its rendered SVG still in it, not a blank one waiting
+for the next run.
+
+**Multi-select restyles as a group** — selecting five shapes and setting
+one colour changes all five, which is most of why the inspector exists.
+A mixed selection of kinds has nothing in common to edit, so it falls
+back to the placeholder.
+
+**Locking** makes a block untouchable: not selectable, movable,
+resizable or deletable. Since a locked block cannot be selected, it
+cannot be unlocked from its own inspector either — **Dashboard ▸ Unlock
+All** is the way back.
+
+**The layout is saved with the pipeline**, in a `dashboard` section of
+the same JSON file, so sending someone a pipeline sends the report with
+it:
+
+```json
+{
+  "nodes": [ … ],
+  "connections": [ … ],
+  "dashboard": {"version": 1, "items": [
+    {"type": "figure", "pos": [20, 80], "z": 0,
+     "state": {"export_node_id": "Board 1", "title": "Sales by region", …}},
+    {"type": "shape", "pos": [300, 40], "z": 1, "state": {"kind": "arrow", …}}
+  ]}
+}
+```
+
+- `graph_to_dict` / `graph_from_dict` stay **pure graph** and never see
+  the key, so hand-written files, `examples/*.json` and the headless CLI
+  are untouched. `save_document` / `load_document` add the sections; the
+  key is only written once the canvas has something on it, and a section
+  a future version adds is carried in and out rather than stripped.
+- **The rendered picture is not stored** — it comes back from running
+  the pipeline, and a stale image on disk would be worse than none. A
+  figure block is saved by its **export node's name**, which is what
+  re-binds it to the same block (not a duplicate) on the next run; until
+  then it wears the "· modified" tag. A block whose node is missing
+  stays put and tagged, exactly as when that node is deleted live.
+- **Dashboard edits count as unsaved work** — the title's `•` and the
+  close prompt watch both undo stacks, because an hour of layout is as
+  losable as an hour of wiring.
+- **Opening a document replaces the document**: a file with no
+  `dashboard` section clears the canvas, so blocks cannot bleed from one
+  pipeline into the next and be saved into it.
+
+A block describes itself through the same `capture_state` /
+`apply_state` pair the undo snapshots use — saving a layout and undoing
+an edit are the same question, so there is one description of a block
+rather than two that could drift apart.
+
+### The Structural Model tab
+
+`ui/structural_page.py` holds no state of its own: the equations are the node's `equations` parameter, written back after a pause in typing or when the editor loses focus, so they are saved and undoable like any other. Creating a `structural_model` node switches to the tab; opening a pipeline that contains one does not.
+
+### Problems instead of dialogs
+
+Failures land in a **Problems** panel beside the run log on the Pipeline
+tab, not in a modal dialog. A `QMessageBox` holding `str(exception)`
+interrupted the work, said nothing actionable, and was gone the moment
+it was dismissed; a panel stays until the problem does, reads as a
+sentence, and leads to the node it is about.
+
+- **Only nodes that actually raised get a row.** Blocked nodes are left
+  to the canvas's grey dots and their tooltips: one bad parameter can
+  block eight steps, and eight rows saying so would bury the one row
+  that matters. A graph too broken to run at all has no node to blame,
+  so it gets a single pipeline-wide row.
+- **Auto-run fills it live**, so a mistake shows up as you make it
+  rather than waiting for a Run — silently, as auto-run always has been:
+  no dialog, no log spam, just the panel and a red chip in the tab band.
+  The chip is hidden when there is nothing wrong.
+- **Clicking a row selects that node** and outlines the offending
+  setting in the Options panel. The outline clears the moment you edit
+  that field — it points at the thing to fix and must not argue with a
+  value you have already changed; whether the edit *worked* is the next
+  run's answer.
+- **Modals survive only for file actions you invoked** — Open, Save,
+  Export script, Export dashboard. You asked for a thing and it did not
+  happen, and a failed Save reported only in a panel on another tab is
+  a good way to lose work.
+
+### Preferences
+
+`engine/settings.py` holds them because several are read with no window
+open: the disk-cache budget by `engine/cache.py`, the plot style and
+font by `nodes/viz.py`. A headless run honours the same preferences the
+app does. `DEFAULTS` is the single source of truth for what exists and
+what type it is — an unknown key is refused on write, and a stored value
+of the wrong type is ignored on read, so a hand-edited or
+newer-version settings file degrades to defaults instead of breaking
+the app.
+
+Four things are worth knowing:
+
+- **Changes are staged.** Editing a control writes to a pending dict;
+  OK or Apply commits, Cancel drops it. Unlike the colormap dialogs,
+  several of these (font size, accent, grid) change how the whole app
+  looks the instant they land.
+- **Chart / Export / Data defaults seed *new nodes*** — applied at
+  creation by `ui/node_defaults.py`, not by rewriting schema defaults.
+  Existing nodes keep their values, and `pipeline_to_canvas` suspends
+  seeding entirely: a file's unmentioned parameter means the node's own
+  default, the same on every machine, rather than "whatever this person
+  prefers".
+- **Blank or 0 means "leave each node's own default alone."** The
+  graphers deliberately use eight different figure sizes (one is a
+  6.0×2.2 strip), so a single figure-size preference applied to all of
+  them would flatten choices their authors made on purpose. Set one and
+  it wins everywhere; leave it at 0 and nothing is overridden.
+- **The disk-cache budget is applied at startup, on a background
+  thread.** joblib 1.5 dropped `bytes_limit` from `Memory.__init__`, so
+  it has to be an explicit `reduce_size` pass, and that walks the whole
+  directory — not something to do on the way to seeing a result. The
+  cache may drift over its budget during a long session; it is a disk
+  allowance, not a hard ceiling.
+
+The window also behaves like a document: the title names the open file
+and gains a `•` while there are unsaved edits (which is exactly "the
+undo stack has moved since the last save", straight off `QUndoStack`),
+and closing with unsaved work prompts unless that preference is off.
+
+### Toolboxes
+
+A family is defined by its **modules**, not by node category, because
+that is the granularity an import can be skipped at — and the two do not
+line up: `models.py` holds one transform node among its model nodes, and
+geo spans three modules across three categories.
+
+Switching one off does two things. It **shortens the menus** at once:
+`node_factory.core_node_types_by_category` filters by the enabled set,
+and the New Node menu, the canvas menu and the micro-type dropdown all
+read that one function, so they narrow together. And it **skips the
+import** at the next launch, via
+`NodeRegistry.discover_package(only=…)` — measured, dropping geo takes
+node discovery from **671 ms to 451 ms** and means geopandas and pyproj
+are never imported at all. Only geo carries real weight; statistics and
+ML together add ~25 ms, because pandas and numpy arrive with
+`transforms` regardless. The page says so, since the menu change is
+immediate and the load-time change is not.
+
+Two edges are handled. A family the canvas is **using cannot be switched
+off** — the dialog names the nodes and refuses, rather than letting you
+create a pipeline you cannot reopen. And opening a pipeline whose nodes
+come from a switched-off family **offers to switch it back on**, naming
+the family; declining leaves both the preference and the canvas alone.
+
+The filter lives in `node_factory`, never in `NodeRegistry`: the
+registry is the truth about what the app *has*, and a preference about
+what to show is not its business.
+
+### Datetime display formats
+
+A datetime column is *always* a real
+`datetime64` column, never a formatted string — that is what keeps
+`sort` chronological, `resample_datetime` / `diff` able to do
+arithmetic, and the time-series graphers able to place points on a
+date axis. Formatting is therefore a **rendering** concern, applied at
+the edge and never to the data. `core/dtformat.py` owns the
+convention: a node that knows how its column should read (such as
+`combine_datetime` with only year + month mapped) records a
+`strftime` pattern in `DataFrame.attrs`, which pandas carries through
+copies, filters, sorts, merges and resamples, so the format survives
+the pipeline with no node forwarding it by hand. Where nothing was set
+explicitly the format is **inferred**: the coarsest ISO pattern that
+loses nothing, so a column of whole days renders `2020-02-01` rather
+than dragging a meaningless `2020-02-01 00:00:00` across every row.
+Two places honour it — the Table tab's cell renderer
+(`ui/dataframe_model.py`) and a time-series plot's x-axis ticks
+(`nodes/viz.py::_apply_time_ticks`). The axis takes only an
+*explicitly set* format, since an inferred one would override
+matplotlib's `ConciseDateFormatter`, which reads better on an
+automatic axis.

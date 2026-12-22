@@ -1,0 +1,131 @@
+{
+  "nodes": [
+    {
+      "id": "Penguins",
+      "node_type": "example_data",
+      "params": {
+        "dataset": "seaborn/penguins"
+      }
+    },
+    {
+      "id": "Drop gaps",
+      "node_type": "drop_na",
+      "params": {
+        "columns": [
+          "bill_length_mm",
+          "bill_depth_mm",
+          "flipper_length_mm",
+          "body_mass_g"
+        ]
+      }
+    },
+    {
+      "id": "Three groups",
+      "node_type": "kmeans_fit",
+      "params": {
+        "n_clusters": 3
+      }
+    },
+    {
+      "id": "Groups chart",
+      "node_type": "matplotlib_plot",
+      "params": {
+        "x": "flipper_length_mm",
+        "y": "bill_length_mm",
+        "color_by": "cluster",
+        "colormap": "tab10",
+        "title": "Groups found without the species"
+      }
+    },
+    {
+      "id": "As text",
+      "node_type": "change_type",
+      "params": {
+        "column": "cluster",
+        "target_type": "category"
+      }
+    },
+    {
+      "id": "Check",
+      "node_type": "heatmap_plot",
+      "params": {
+        "x_column": "cluster",
+        "y_column": "species",
+        "title": "Groups against real species"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "Penguins",
+      "source_port": "df",
+      "target_node": "Drop gaps",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Drop gaps",
+      "source_port": "df",
+      "target_node": "Three groups",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Three groups",
+      "source_port": "df",
+      "target_node": "As text",
+      "target_port": "df"
+    },
+    {
+      "source_node": "As text",
+      "source_port": "df",
+      "target_node": "Groups chart",
+      "target_port": "df"
+    },
+    {
+      "source_node": "As text",
+      "source_port": "df",
+      "target_node": "Check",
+      "target_port": "df"
+    }
+  ],
+  "canvas": {
+    "version": 1,
+    "nodes": {
+      "Penguins": {
+        "pos": [
+          0,
+          0
+        ]
+      },
+      "Drop gaps": {
+        "pos": [
+          280,
+          0
+        ]
+      },
+      "Three groups": {
+        "pos": [
+          560,
+          0
+        ]
+      },
+      "Groups chart": {
+        "pos": [
+          1140,
+          -200
+        ]
+      },
+      "As text": {
+        "pos": [
+          850,
+          -100
+        ]
+      },
+      "Check": {
+        "pos": [
+          1140,
+          260
+        ]
+      }
+    }
+  }
+}

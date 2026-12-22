@@ -136,7 +136,8 @@ PAGES: tuple[Page, ...] = (
             Field("execution.render_figures_in_autorun", "Re-render figures during auto-run", "bool"),
             Field("execution.stop_on_first_error", "Stop at the first error", "bool"),
         ),
-        note="Pressing Run always executes every node, whatever is cached.",
+        note="Run Pipeline reuses the steps that have not changed. To recompute "
+             "every step, use File ▸ Force Full Run.",
     ),
     Page("toolbox", "Toolbox", builder=lambda dialog: dialog._build_toolbox_page()),
     Page("cache", "Cache", builder=lambda dialog: dialog._build_cache_page()),

@@ -1,0 +1,85 @@
+{
+  "nodes": [
+    {
+      "id": "Tips",
+      "node_type": "example_data",
+      "params": {
+        "dataset": "seaborn/tips"
+      }
+    },
+    {
+      "id": "Bill by time",
+      "node_type": "box_plot",
+      "params": {
+        "category_column": "time",
+        "value_column": "total_bill",
+        "title": "Are dinners more expensive?"
+      }
+    },
+    {
+      "id": "Is it normal?",
+      "node_type": "normality_test",
+      "params": {
+        "column": "total_bill"
+      }
+    },
+    {
+      "id": "Compare",
+      "node_type": "independent_samples_test",
+      "params": {
+        "value_column": "total_bill",
+        "group_column": "time",
+        "test": "mann_whitney"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "source_node": "Tips",
+      "source_port": "df",
+      "target_node": "Bill by time",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Tips",
+      "source_port": "df",
+      "target_node": "Is it normal?",
+      "target_port": "df"
+    },
+    {
+      "source_node": "Tips",
+      "source_port": "df",
+      "target_node": "Compare",
+      "target_port": "df"
+    }
+  ],
+  "canvas": {
+    "version": 1,
+    "nodes": {
+      "Tips": {
+        "pos": [
+          0,
+          0
+        ]
+      },
+      "Bill by time": {
+        "pos": [
+          350,
+          -60
+        ]
+      },
+      "Is it normal?": {
+        "pos": [
+          350,
+          380
+        ]
+      },
+      "Compare": {
+        "pos": [
+          350,
+          540
+        ]
+      }
+    }
+  }
+}

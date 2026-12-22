@@ -585,9 +585,9 @@ def test_a_window_is_clamped_to_the_screen(qapp):
 def test_clicking_a_figure_twice_reuses_one_window(qapp):
     _graph_, node, overlay = _wired_plot(qapp)
 
-    overlay._open_window(node.id)
+    overlay.open_window(node.id)
     first = overlay._windows[node.id]
-    overlay._open_window(node.id)
+    overlay.open_window(node.id)
 
     assert len(overlay._windows) == 1
     assert overlay._windows[node.id] is first
@@ -597,7 +597,7 @@ def test_an_open_window_follows_a_re_render(qapp):
     import pandas as pd
 
     _graph_, node, overlay = _wired_plot(qapp)
-    overlay._open_window(node.id)
+    overlay.open_window(node.id)
     window = overlay._windows[node.id]
 
     rerendered = NodeRegistry.get("matplotlib_plot")(
@@ -610,7 +610,7 @@ def test_an_open_window_follows_a_re_render(qapp):
 
 def test_deleting_a_node_drops_its_window(qapp):
     graph, node, overlay = _wired_plot(qapp)
-    overlay._open_window(node.id)
+    overlay.open_window(node.id)
     assert overlay._windows
 
     graph.delete_nodes([node])
@@ -619,7 +619,7 @@ def test_deleting_a_node_drops_its_window(qapp):
 
 def test_the_window_is_titled_with_the_node_name(qapp):
     _graph_, node, overlay = _wired_plot(qapp)
-    overlay._open_window(node.id)
+    overlay.open_window(node.id)
     assert overlay._windows[node.id].windowTitle() == "Figure - plot"
 
 

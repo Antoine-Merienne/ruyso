@@ -23,6 +23,8 @@ of the macro type color of the last selected (or last existing) node.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from pathlib import Path
 
 from NodeGraphQt import BaseNode
 from NodeGraphQt.constants import NodePropWidgetEnum
@@ -49,6 +51,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ruyso_app.core import web
 from ruyso_app.ui import theme
 from ruyso_app.ui.column_spec import (
     UNKNOWN_COLUMN,
@@ -161,6 +164,8 @@ class OptionsPanel(QWidget):
         self.setObjectName("ruysoOptionsPanel")
         self.setMinimumWidth(MIN_PANEL_WIDTH)
 
+        #: Where Browse opens for an exported file; the window says.
+        self.export_folder: Callable[[], str] = lambda: ""
         self._category: str | None = None
         self._node: BaseNode | None = None
         self._suppress_type_signal = False
@@ -755,20 +760,39 @@ class OptionsPanel(QWidget):
         edit.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         edit.textChanged.connect(lambda v, n=name: node.set_property(n, v))
 
-        if spec.widget != enum.FILE_OPEN:
+        is_file = spec.widget == enum.FILE_OPEN
+        if not is_file and name != "url":
             return edit
-
-        edit.setPlaceholderText("path to file")
-        browse = QPushButton("Browse...")
-        browse.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
-        browse.clicked.connect(lambda _c=False, n=node, e=edit: self._browse_for_path(n, e))
 
         row = QWidget()
         row_layout = QHBoxLayout(row)
         row_layout.setContentsMargins(0, 0, 0, 0)
         row_layout.addWidget(edit, 1)
-        row_layout.addWidget(browse, 0)
+        if is_file:
+            edit.setPlaceholderText("path to file, or a web address")
+            browse = QPushButton("Browse...")
+            browse.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+            browse.clicked.connect(lambda _c=False, n=node, e=edit: self._browse_for_path(n, e))
+            row_layout.addWidget(browse, 0)
+        else:
+            edit.setPlaceholderText("https://...")
+        # A web address is read from a saved copy (core/web.py); this is
+        # how the person asks for a fresh one.
+        again = QPushButton("Download again")
+        again.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)
+        again.setToolTip("Fetch the data from the web again instead of the saved copy")
+        again.clicked.connect(lambda _c=False, e=edit: self._download_again(e.text()))
+        row_layout.addWidget(again, 0)
+        # Only once it is in the row: showing a widget that has no parent
+        # yet opens it as a window of its own, which on macOS takes the
+        # focus away from the app when it closes again.
+        again.setVisible(web.is_url(edit.text()))
+        edit.textChanged.connect(lambda v, b=again: b.setVisible(web.is_url(v)))
         return row
+
+    def _download_again(self, url: str) -> None:
+        web.forget(url)
+        self.recompute_requested.emit()
 
     # -- free-text fields with a suggestion dropdown ------------------
 
@@ -1512,7 +1536,6 @@ class OptionsPanel(QWidget):
             b.setValue(float(entry.get("b", defaults[1]) or 0.0))
             lo.setText(bound_text(entry.get("lower")))
             hi.setText(bound_text(entry.get("upper")))
-            label_args(dist, a, b)
 
             def on_dist(text: str) -> None:
                 a.blockSignals(True)
@@ -1540,6 +1563,9 @@ class OptionsPanel(QWidget):
                 for w in widgets:
                     line.addWidget(w)
                 box.addLayout(line)
+            # After the spins are in the block: shown while parentless they
+            # would each open as a window and pull the focus off the app.
+            label_args(dist, a, b)
             return block
 
         def repopulate() -> None:
@@ -1697,6 +1723,9 @@ class OptionsPanel(QWidget):
         start_dir = edit.text().strip()
 
         if category == "export":
+            folder = self.export_folder()
+            if folder and start_dir == Path(start_dir).name:  # blank, or a bare name
+                start_dir = str(Path(folder) / start_dir)
             path, _ = QFileDialog.getSaveFileName(
                 self, "Select output file", start_dir, file_filter
             )

@@ -1,0 +1,3 @@
+# The booklet is copied into the wheel by setup.py, so the sdist needs it.
+graft Documentation
+global-exclude __pycache__ *.py[cod]

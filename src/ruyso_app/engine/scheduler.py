@@ -23,6 +23,7 @@ from typing import Any, Callable, Iterator
 
 import joblib
 
+from ruyso_app import __version__
 from ruyso_app.core import dtformat as _dtformat
 from ruyso_app.core.registry import NodeRegistry
 from ruyso_app.engine import cache as _cache
@@ -42,6 +43,7 @@ def _execute_node(
     params: dict[str, Any],
     inputs: dict[str, Any],
     source_token: tuple = (),
+    app_version: str = "",
 ) -> dict[str, Any]:
     """
     Instantiate and run a single node — a pure function of its inputs.
@@ -64,6 +66,8 @@ def _execute_node(
             loader has no inputs, so without it joblib keyed a CSV
             loader on its path alone and never noticed the file being
             edited under that path.
+        app_version: Here to be hashed too: a release that fixes a node
+            must not go on serving what the old one computed.
 
     Returns:
         The node's output dict, keyed by output port name.
@@ -244,7 +248,7 @@ class PipelineScheduler:
             return _execute_node(node_type, params, inputs)
         if source_token is None:
             source_token = _run_cache.source_token(node_cls, params)
-        return self._cached_execute(node_type, params, inputs, source_token)
+        return self._cached_execute(node_type, params, inputs, source_token, __version__)
 
     def run(
         self,

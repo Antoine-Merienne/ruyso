@@ -109,7 +109,17 @@ setting that needs fixing. **Run Pipeline** (F5) runs everything explicitly.
 
 ## Documentation
 
-**Nodes**, by macro type:
+**[Read the documentation](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/README.md)**. It is written for beginners, with pictures.
+
+**Start**:
+[How Ruyso works](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/guide/concepts.md) ·
+[Eight tutorials](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/README.md#learn-by-doing) ·
+[I want to…](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/guide/i-want-to.md) ·
+[Troubleshooting](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/guide/troubleshooting.md) ·
+[Glossary](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/guide/glossary.md)
+
+**Nodes**:
+[All, A to Z](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/nodes/README.md) ·
 [Data Loader](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/nodes/loading.md) ·
 [Transformer](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/nodes/transform.md) ·
 [Model](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/nodes/model.md) ·
@@ -117,20 +127,18 @@ setting that needs fixing. **Run Pipeline** (F5) runs everything explicitly.
 [Grapher](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/nodes/grapher.md) ·
 [Exporter](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/nodes/export.md)
 
-**Panels**:
+**The app**:
 [Pipeline](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/pipeline.md) ·
 [Options](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/options.md) ·
 [Table](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/table.md) ·
 [Dashboard](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/dashboard.md) ·
-[Run log & Problems](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/problems.md) ·
-[Preferences](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/preferences.md)
+[Structural Model](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/structural.md) ·
+[Log, Problems and Documentation](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/problems.md) ·
+[Preferences](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/panels/preferences.md) ·
+[Menus, shortcuts and files](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/features.md)
 
-**Everything else**:
-[Other features](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/features.md)
-(menus and shortcuts, the pipeline file, running without the app, exporting to Python, colormaps,
-themes) ·
+**Contributors**:
 [Development](https://github.com/Antoine-Merienne/ruyso/blob/main/Documentation/development.md)
-(architecture, tests, design decisions)
 
 ## License
 

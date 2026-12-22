@@ -445,3 +445,23 @@ def test_an_invalid_graph_still_returns_an_empty_report(no_cache_scheduler):
     outputs, errors = no_cache_scheduler.run_available(graph)  # a cycle
 
     assert outputs == {} and errors == {}
+
+
+def test_a_new_release_does_not_serve_what_the_old_one_computed(tmp_path, monkeypatch):
+    from ruyso_app.engine import cache, scheduler
+
+    cache.forget_compute_times()
+    runs = []
+    node_cls = NodeRegistry.get("drop_na")
+    real_run = node_cls.run
+    monkeypatch.setattr(
+        node_cls, "run", lambda self, **inputs: runs.append(1) or real_run(self, **inputs)
+    )
+    df = pd.DataFrame({"a": [2, 1]})
+    execute = PipelineScheduler(memory=joblib.Memory(location=str(tmp_path), verbose=0))._execute
+    for version, expected in (("1.0", 1), ("1.0", 1), ("1.1", 2)):
+        cache.forget_compute_times()  # or work this quick is not worth caching
+        monkeypatch.setattr(scheduler, "__version__", version)
+        execute("drop_na", {}, {"df": df})
+        assert len(runs) == expected
+    cache.forget_compute_times()
